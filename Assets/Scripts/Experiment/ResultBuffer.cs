@@ -1,0 +1,30 @@
+using System.Collections.Generic;
+using UnityEngine;
+
+namespace TfgVrEkman.Experiment
+{
+    public sealed class ResultBuffer : MonoBehaviour
+    {
+        private readonly List<TrialResult> _items = new List<TrialResult>();
+
+        public void Clear()
+        {
+            _items.Clear();
+        }
+
+        public void Add(TrialResult trial)
+        {
+            if (trial != null)
+            {
+                _items.Add(trial);
+            }
+        }
+
+        public BulkResultsRequest BuildBulk()
+        {
+            var bulk = new BulkResultsRequest();
+            bulk.respostes.AddRange(_items);
+            return bulk;
+        }
+    }
+}

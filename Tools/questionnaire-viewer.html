@@ -1,0 +1,489 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Questionnaire Viewer</title>
+  <style>
+    :root {
+      --bg: #f3efe7;
+      --panel: #fffaf3;
+      --panel-strong: #f8efe3;
+      --border: #d7c4a8;
+      --text: #2e2418;
+      --muted: #74624c;
+      --accent: #a34a28;
+      --accent-soft: #edd3c7;
+      --success: #1f6b45;
+      --danger: #8e2a1d;
+      --shadow: 0 18px 40px rgba(46, 36, 24, 0.12);
+      --radius: 18px;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      font-family: "Segoe UI", system-ui, sans-serif;
+      color: var(--text);
+      background:
+        radial-gradient(circle at top left, rgba(163, 74, 40, 0.08), transparent 24rem),
+        linear-gradient(180deg, #f7f2ea 0%, var(--bg) 100%);
+      min-height: 100vh;
+    }
+
+    main {
+      width: min(1100px, calc(100% - 2rem));
+      margin: 2rem auto 3rem;
+    }
+
+    .hero,
+    .panel {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow);
+    }
+
+    .hero {
+      padding: 1.5rem;
+      margin-bottom: 1rem;
+    }
+
+    h1,
+    h2 {
+      margin: 0 0 0.75rem;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+    }
+
+    p {
+      margin: 0;
+      line-height: 1.5;
+      color: var(--muted);
+    }
+
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+      gap: 1rem;
+      margin-top: 1rem;
+    }
+
+    .panel {
+      padding: 1rem;
+    }
+
+    .controls {
+      display: grid;
+      gap: 0.75rem;
+    }
+
+    label {
+      display: grid;
+      gap: 0.35rem;
+      font-size: 0.94rem;
+      color: var(--muted);
+    }
+
+    input,
+    button {
+      font: inherit;
+    }
+
+    input {
+      width: 100%;
+      padding: 0.85rem 0.95rem;
+      border-radius: 12px;
+      border: 1px solid var(--border);
+      background: white;
+      color: var(--text);
+    }
+
+    button {
+      border: 0;
+      border-radius: 999px;
+      padding: 0.8rem 1rem;
+      background: var(--accent);
+      color: white;
+      cursor: pointer;
+      transition: transform 120ms ease, opacity 120ms ease;
+    }
+
+    button.secondary {
+      background: var(--panel-strong);
+      color: var(--text);
+      border: 1px solid var(--border);
+    }
+
+    button:hover {
+      transform: translateY(-1px);
+    }
+
+    button:disabled {
+      opacity: 0.6;
+      cursor: progress;
+      transform: none;
+    }
+
+    .actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.75rem;
+    }
+
+    .status {
+      min-height: 1.5rem;
+      font-weight: 600;
+    }
+
+    .status.ok {
+      color: var(--success);
+    }
+
+    .status.error {
+      color: var(--danger);
+    }
+
+    .summary-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+      gap: 0.75rem;
+      margin-top: 0.75rem;
+    }
+
+    .summary-card {
+      padding: 0.85rem;
+      border-radius: 14px;
+      background: var(--panel-strong);
+      border: 1px solid var(--border);
+    }
+
+    .summary-card strong {
+      display: block;
+      font-size: 1.1rem;
+      color: var(--text);
+    }
+
+    .summary-card span {
+      color: var(--muted);
+      font-size: 0.9rem;
+    }
+
+    .json {
+      margin-top: 1rem;
+      padding: 1rem;
+      border-radius: 14px;
+      background: #241b13;
+      color: #f5efe6;
+      overflow: auto;
+      white-space: pre-wrap;
+      word-break: break-word;
+      min-height: 140px;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      margin-top: 0.75rem;
+      font-size: 0.94rem;
+    }
+
+    th,
+    td {
+      padding: 0.7rem;
+      text-align: left;
+      border-bottom: 1px solid var(--border);
+      vertical-align: top;
+    }
+
+    th {
+      color: var(--muted);
+      font-weight: 600;
+    }
+
+    .empty {
+      margin-top: 0.75rem;
+      padding: 0.85rem;
+      border: 1px dashed var(--border);
+      border-radius: 14px;
+      color: var(--muted);
+      background: rgba(255, 255, 255, 0.45);
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <section class="hero">
+      <h1>Questionnaire Viewer</h1>
+      <p>
+        This viewer consumes the backend routes
+        <code>GET /sessions/{session_id}/questionnaire</code> and
+        <code>GET /questionnaires/aggregate</code>.
+        Serve it from the same authenticated web origin as your dashboard, or configure a compatible base URL with cookies enabled.
+      </p>
+    </section>
+
+    <section class="panel controls">
+      <label>
+        Base URL
+        <input id="base-url" type="text" placeholder="Leave empty to use current origin">
+      </label>
+
+      <label>
+        Session ID
+        <input id="session-id" type="text" placeholder="UUID session id">
+      </label>
+
+      <div class="actions">
+        <button id="load-session">Load Session Questionnaire</button>
+        <button id="load-aggregate" class="secondary">Load Aggregate</button>
+      </div>
+
+      <div id="status" class="status"></div>
+    </section>
+
+    <section class="grid">
+      <article class="panel">
+        <h2>Session Result</h2>
+        <div id="session-summary"></div>
+        <pre id="session-json" class="json">(no data)</pre>
+      </article>
+
+      <article class="panel">
+        <h2>Aggregate Result</h2>
+        <div id="aggregate-summary"></div>
+        <pre id="aggregate-json" class="json">(no data)</pre>
+      </article>
+    </section>
+  </main>
+
+  <script>
+    const elements = {
+      baseUrl: document.getElementById("base-url"),
+      sessionId: document.getElementById("session-id"),
+      loadSession: document.getElementById("load-session"),
+      loadAggregate: document.getElementById("load-aggregate"),
+      status: document.getElementById("status"),
+      sessionSummary: document.getElementById("session-summary"),
+      sessionJson: document.getElementById("session-json"),
+      aggregateSummary: document.getElementById("aggregate-summary"),
+      aggregateJson: document.getElementById("aggregate-json")
+    };
+
+    initFromQuery();
+
+    elements.loadSession.addEventListener("click", async () => {
+      const sessionId = elements.sessionId.value.trim();
+      if (!sessionId) {
+        setStatus("Provide a session id first.", true);
+        elements.sessionId.focus();
+        return;
+      }
+
+      await runRequest(
+        `/sessions/${encodeURIComponent(sessionId)}/questionnaire`,
+        elements.sessionSummary,
+        elements.sessionJson,
+        "Questionnaire loaded."
+      );
+    });
+
+    elements.loadAggregate.addEventListener("click", async () => {
+      await runRequest(
+        "/questionnaires/aggregate",
+        elements.aggregateSummary,
+        elements.aggregateJson,
+        "Aggregate loaded."
+      );
+    });
+
+    function initFromQuery() {
+      const params = new URLSearchParams(window.location.search);
+      const sessionId = params.get("session_id");
+      const baseUrl = params.get("base_url");
+
+      if (sessionId) {
+        elements.sessionId.value = sessionId;
+      }
+
+      if (baseUrl) {
+        elements.baseUrl.value = baseUrl;
+      }
+    }
+
+    async function runRequest(path, summaryContainer, jsonContainer, successMessage) {
+      setLoading(true);
+      setStatus("Loading...", false);
+
+      try {
+        const result = await fetchJson(path);
+        renderSummary(summaryContainer, result.data);
+        jsonContainer.textContent = result.pretty;
+        setStatus(successMessage, false);
+      } catch (error) {
+        renderEmpty(summaryContainer, "No data loaded.");
+        jsonContainer.textContent = String(error.message || error);
+        setStatus(String(error.message || error), true);
+      } finally {
+        setLoading(false);
+      }
+    }
+
+    async function fetchJson(path) {
+      const response = await fetch(resolveUrl(path), {
+        method: "GET",
+        credentials: "include",
+        headers: {
+          "Accept": "application/json"
+        }
+      });
+
+      const text = await response.text();
+      let data = null;
+
+      if (text) {
+        try {
+          data = JSON.parse(text);
+        } catch (error) {
+          throw new Error(`Invalid JSON response for ${path}: ${text}`);
+        }
+      }
+
+      if (!response.ok) {
+        throw new Error(text || `HTTP ${response.status} ${response.statusText}`);
+      }
+
+      return {
+        data,
+        pretty: data !== null ? JSON.stringify(data, null, 2) : "(empty response)"
+      };
+    }
+
+    function resolveUrl(path) {
+      const rawBaseUrl = elements.baseUrl.value.trim();
+      const baseUrl = rawBaseUrl || window.location.origin;
+      return new URL(path, ensureTrailingSlash(baseUrl)).toString();
+    }
+
+    function ensureTrailingSlash(value) {
+      return value.endsWith("/") ? value : `${value}/`;
+    }
+
+    function setLoading(isLoading) {
+      elements.loadSession.disabled = isLoading;
+      elements.loadAggregate.disabled = isLoading;
+    }
+
+    function setStatus(message, isError) {
+      elements.status.textContent = message;
+      elements.status.className = `status${isError ? " error" : " ok"}`;
+    }
+
+    function renderSummary(container, value) {
+      container.innerHTML = "";
+
+      if (value === null || value === undefined) {
+        renderEmpty(container, "Empty response.");
+        return;
+      }
+
+      if (Array.isArray(value)) {
+        renderArray(container, value);
+        return;
+      }
+
+      if (typeof value === "object") {
+        renderObject(container, value);
+        return;
+      }
+
+      renderEmpty(container, String(value));
+    }
+
+    function renderObject(container, objectValue) {
+      const entries = Object.entries(objectValue);
+      if (entries.length === 0) {
+        renderEmpty(container, "Object without fields.");
+        return;
+      }
+
+      const cardGrid = document.createElement("div");
+      cardGrid.className = "summary-grid";
+
+      for (const [key, value] of entries.slice(0, 6)) {
+        const card = document.createElement("div");
+        card.className = "summary-card";
+        card.innerHTML = `<strong>${formatValue(value)}</strong><span>${escapeHtml(key)}</span>`;
+        cardGrid.appendChild(card);
+      }
+
+      container.appendChild(cardGrid);
+
+      const table = document.createElement("table");
+      table.innerHTML = "<thead><tr><th>Field</th><th>Value</th></tr></thead>";
+      const body = document.createElement("tbody");
+
+      for (const [key, value] of entries) {
+        const row = document.createElement("tr");
+        row.innerHTML = `<td>${escapeHtml(key)}</td><td>${escapeHtml(formatValue(value))}</td>`;
+        body.appendChild(row);
+      }
+
+      table.appendChild(body);
+      container.appendChild(table);
+    }
+
+    function renderArray(container, values) {
+      if (values.length === 0) {
+        renderEmpty(container, "Empty list.");
+        return;
+      }
+
+      const intro = document.createElement("div");
+      intro.className = "summary-card";
+      intro.innerHTML = `<strong>${values.length}</strong><span>items returned</span>`;
+      container.appendChild(intro);
+
+      const table = document.createElement("table");
+      const body = document.createElement("tbody");
+
+      for (let index = 0; index < values.length; index += 1) {
+        const row = document.createElement("tr");
+        row.innerHTML = `<td>${index + 1}</td><td>${escapeHtml(formatValue(values[index]))}</td>`;
+        body.appendChild(row);
+      }
+
+      table.appendChild(body);
+      container.appendChild(table);
+    }
+
+    function renderEmpty(container, message) {
+      container.innerHTML = `<div class="empty">${escapeHtml(message)}</div>`;
+    }
+
+    function formatValue(value) {
+      if (value === null || value === undefined) {
+        return "(null)";
+      }
+
+      if (typeof value === "object") {
+        return JSON.stringify(value);
+      }
+
+      return String(value);
+    }
+
+    function escapeHtml(value) {
+      return String(value)
+        .replaceAll("&", "&amp;")
+        .replaceAll("<", "&lt;")
+        .replaceAll(">", "&gt;")
+        .replaceAll('"', "&quot;")
+        .replaceAll("'", "&#39;");
+    }
+  </script>
+</body>
+</html>
