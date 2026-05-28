@@ -30,6 +30,21 @@ public class FinalPanelUI : MonoBehaviour
         onNewSession?.Invoke();
     }
 
+    public void CopyParticipantCode()
+    {
+        finalPanel?.CopyParticipantCodeToClipboard();
+    }
+
+    public void CopyParticipantId()
+    {
+        finalPanel?.CopyParticipantIdToClipboard();
+    }
+
+    public void CopySessionId()
+    {
+        finalPanel?.CopySessionIdToClipboard();
+    }
+
     public void Cancel()
     {
         onCancel?.Invoke();

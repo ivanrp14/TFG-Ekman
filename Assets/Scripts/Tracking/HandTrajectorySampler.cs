@@ -1,10 +1,9 @@
 using System.Collections.Generic;
-using TfgVrEkman.Tracking;
 using UnityEngine;
 
 namespace TfgVrEkman
 {
-    public class HandTrajectorySampler : MonoBehaviour, IHandTrajectorySampler
+    public class HandTrajectorySampler : MonoBehaviour
     {
         [SerializeField] private AppConfig config;
         [SerializeField] private Transform handPoseSource;

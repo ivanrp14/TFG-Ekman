@@ -1,0 +1,34 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 5485f7fafe523d84db8803c0df491ee2, type: 3}
+  m_Name: relaxat
+  m_EditorClassIdentifier: Assembly-CSharp::TfgVrEkman.AppConfig
+  BaseUrl: http://localhost:8000
+  UnityToken: ed8d18254087dc6e12d3fb00f1da38fb272ceda41e2d07f63deefb8f275d835aaec3f8313655e9c5cbd22203f64b505e
+  TimeoutSeconds: 10
+  MaxRetries: 3
+  EnableApiDebugLogs: 1
+  LogRequestBodies: 1
+  LogResponseBodies: 1
+  AutoStartOnPlay: 1
+  SkipConnectionCheck: 0
+  UseVrFlow: 1
+  SkipRegistrationPanelInVr: 1
+  GeneratedParticipantCodePrefix: VR
+  QuestionnaireDefinitionPath: /questionnaires/active
+  QuestionnaireMode: vr
+  Scenario: relaxat
+  QuestionnaireDwellSeconds: 0.6
+  TrialDwellSeconds: 0.8
+  BlackScreenMs: 200
+  InterTrialPauseMs: 250
+  HandSampleIntervalMs: 100

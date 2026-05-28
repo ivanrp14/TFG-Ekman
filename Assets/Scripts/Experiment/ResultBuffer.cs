@@ -3,6 +3,7 @@ using UnityEngine;
 
 namespace TfgVrEkman.Experiment
 {
+    // Compatibilidad con escenas antiguas. El flujo actual registra resultados con TrialRecorder.
     public sealed class ResultBuffer : MonoBehaviour
     {
         private readonly List<TrialResult> _items = new List<TrialResult>();

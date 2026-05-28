@@ -7,16 +7,9 @@ namespace TfgVrEkman.Api
 {
     public sealed class ImageService : MonoBehaviour
     {
-        public static ImageService Instance { get; private set; }
-
         [SerializeField] private ApiClient apiClient;
 
         private readonly Dictionary<string, Texture2D> _cache = new Dictionary<string, Texture2D>();
-
-        private void Awake()
-        {
-            Instance = this;
-        }
 
         public IEnumerator PreloadAll(IEnumerable<ImageData> images, Action<bool, string> onComplete)
         {
@@ -65,6 +58,12 @@ namespace TfgVrEkman.Api
         private IEnumerator PreloadOne(ImageData image, Action<bool, string> onComplete)
         {
             var client = ResolveClient();
+            if (client == null)
+            {
+                onComplete?.Invoke(false, "Error en precarregar les imatges: ApiClient no està configurat.");
+                yield break;
+            }
+
             Texture2D texture = null;
             ApiRequestResult result = null;
 
@@ -84,8 +83,8 @@ namespace TfgVrEkman.Api
             }
 
             Debug.LogError("[ImageService] Failed to preload image " + DescribeImage(image) + ": " +
-                           (result != null ? result.ErrorMessage : "Image preload failed"));
-            onComplete?.Invoke(false, result != null ? result.ErrorMessage : "Image preload failed");
+                           (result != null ? result.ErrorMessage : "Error en precarregar les imatges"));
+            onComplete?.Invoke(false, result != null ? result.ErrorMessage : "Error en precarregar les imatges");
         }
 
         private static string[] BuildCandidatePaths(ImageData image)

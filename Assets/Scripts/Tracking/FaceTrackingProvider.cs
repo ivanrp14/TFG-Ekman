@@ -1,11 +1,12 @@
 using System.Collections.Generic;
-using TfgVrEkman.Tracking;
 using UnityEngine;
 
 namespace TfgVrEkman
 {
-    /// <summary>TODO(Meta Face Tracking): substituir valors reals d’AU o blendshapes.</summary>
-    public class FaceTrackingProvider : MonoBehaviour, IFaceTrackingProvider
+    /// <summary>
+    /// Captura metricas faciales por trial. Ahora devuelve valores neutros hasta conectar Meta face tracking.
+    /// </summary>
+    public class FaceTrackingProvider : MonoBehaviour
     {
         [SerializeField] private bool useMockValues = true;
 

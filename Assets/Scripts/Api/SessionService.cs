@@ -6,24 +6,23 @@ namespace TfgVrEkman.Api
 {
     public sealed class SessionService : MonoBehaviour
     {
-        public static SessionService Instance { get; private set; }
-
         [SerializeField] private ApiClient apiClient;
-
-        private void Awake()
-        {
-            Instance = this;
-        }
 
         public IEnumerator Create(string participantId, string scenario, Action<bool, SessionResponse, string> onComplete)
         {
             var request = new SessionRequest
             {
                 participant_id = participantId,
-                escenari = scenario
+                scenario = scenario
             };
 
             var client = ResolveClient();
+            if (client == null)
+            {
+                onComplete?.Invoke(false, null, "Error en crear la sessió: ApiClient no està configurat.");
+                yield break;
+            }
+
             ApiRequestResult result = null;
             yield return client.PostJson("/sessions", request, response => result = response);
 
@@ -33,29 +32,31 @@ namespace TfgVrEkman.Api
                 yield break;
             }
 
-            onComplete?.Invoke(false, null, result != null ? result.ErrorMessage : "Session creation failed");
+            onComplete?.Invoke(false, null, result != null ? result.ErrorMessage : "Error en crear la sessió");
         }
 
         public IEnumerator UpdateStatus(string sessionId, string status, string notes, Action<bool, string> onComplete)
         {
             var request = new StatusRequest
             {
-                estat = status,
+                status = status,
                 notes = notes
             };
 
             var client = ResolveClient();
+            if (client == null)
+            {
+                onComplete?.Invoke(false, "Error en actualitzar l'estat de la sessió: ApiClient no està configurat.");
+                yield break;
+            }
+
             ApiRequestResult result = null;
-            yield return client.PatchJsonCandidates(
-                new[]
-                {
-                    "/sessions/" + sessionId + "/status",
-                    "/sessions/" + sessionId + "/estat"
-                },
+            yield return client.PatchJson(
+                "/sessions/" + sessionId + "/status",
                 request,
                 response => result = response);
 
-            onComplete?.Invoke(result != null && result.Success, result != null ? result.ErrorMessage : "Session status update failed");
+            onComplete?.Invoke(result != null && result.Success, result != null ? result.ErrorMessage : "Error en actualitzar l'estat de la sessió");
         }
 
         private ApiClient ResolveClient()

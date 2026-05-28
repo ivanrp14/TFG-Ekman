@@ -1,11 +1,33 @@
+using System.Collections;
+using System.Globalization;
+using System.Text;
+using TMPro;
+using TfgEkman.UI;
 using UnityEngine;
+using UnityEngine.EventSystems;
+using UnityEngine.UI;
 
 namespace TfgVrEkman.UI
 {
     public class EmotionResponsePanel : MonoBehaviour
     {
         [SerializeField] private GameObject root;
+        [SerializeField] private TimedButtonResponseGroup responseGroup;
+        [SerializeField] private GameObject responseRoot;
         [SerializeField] private Renderer wallRenderer;
+        [SerializeField] private RawImage canvasRawImage;
+        [SerializeField] private Image canvasImage;
+        [SerializeField] private TMP_Text progressLabel;
+        [SerializeField] private ProgressBarUI progressBar;
+        [SerializeField] private TMP_Text instructionLabel;
+        [SerializeField] private TMP_Text secondaryInstructionLabel;
+        [SerializeField] private Color emptyCanvasColor = Color.black;
+        [SerializeField] private Color visibleCanvasColor = Color.white;
+        [SerializeField] private string viewingPrompt = "Mira la imatge i tria quina emoció et transmet";
+        [SerializeField] private string countdownPrompt = "Els botons apareixeran sota la imatge en {0} s.";
+        [SerializeField] private string responsePrompt = "Fes servir els botons de sota la imatge per respondre.";
+        [SerializeField, Min(0f)] private float viewingDelaySeconds = 5f;
+        [SerializeField] private RectTransform worldResponseCanvas;
         [SerializeField] private string[] emotions =
         {
             "alegria",
@@ -13,15 +35,21 @@ namespace TfgVrEkman.UI
             "ira",
             "fastig",
             "por",
+            "neutre",
             "sorpresa"
         };
         [SerializeField] private float dwellSeconds = 0.8f;
 
         private float _trialStartedAt;
         private bool _confirmed;
+        private Sprite _runtimeSprite;
+        private Coroutine _responseRevealRoutine;
+        private RectTransform _worldResponseCanvas;
+        private Texture2D _pendingTrialTexture;
 
         public string SelectedEmotion { get; private set; } = string.Empty;
         public int LastReactionTimeMs { get; private set; }
+        public bool IsResponseWindowActive { get; private set; }
 
         public bool HasConfirmedResponse
         {
@@ -33,6 +61,35 @@ namespace TfgVrEkman.UI
             get { return dwellSeconds; }
         }
 
+        private void Awake()
+        {
+            ResolveResponseGroup();
+            ResolveCanvasTargets();
+            ResolveProgressReferences();
+            ResolveInstructionReferences();
+            ApplyTexture(null);
+            ApplyTrialProgress(0, 0);
+        }
+
+        private void OnEnable()
+        {
+            BindResponseGroup();
+        }
+
+        private void OnDisable()
+        {
+            StopResponseRevealRoutine();
+            IsResponseWindowActive = false;
+            _pendingTrialTexture = null;
+            UnbindResponseGroup();
+        }
+
+        private void OnDestroy()
+        {
+            UnbindResponseGroup();
+            ReleaseRuntimeSprite();
+        }
+
         public void Show()
         {
             SetVisible(true);
@@ -40,41 +97,78 @@ namespace TfgVrEkman.UI
 
         public void Hide()
         {
+            StopResponseRevealRoutine();
             _confirmed = false;
+            IsResponseWindowActive = false;
+            _pendingTrialTexture = null;
+            responseGroup?.ClearResponse();
+            ResetSelectableOptionButtons();
+            SetResponseControlsVisible(false);
             SetVisible(false);
         }
 
         public void ShowBlackScreen()
         {
-            if (wallRenderer != null)
-            {
-                wallRenderer.material.mainTexture = null;
-            }
+            StopResponseRevealRoutine();
+            _confirmed = false;
+            IsResponseWindowActive = false;
+            _pendingTrialTexture = null;
+            SelectedEmotion = string.Empty;
+            LastReactionTimeMs = 0;
+            responseGroup?.ClearResponse();
+            ResetSelectableOptionButtons();
+            SetVisible(true);
+            SetResponseControlsVisible(false);
+            ApplyTexture(null);
         }
 
         public void BeginTrial(ImageData image, Texture2D texture)
         {
+            BeginTrial(image, texture, 1, 1);
+        }
+
+        public void BeginTrial(ImageData image, Texture2D texture, int currentTrial, int totalTrials)
+        {
+            StopResponseRevealRoutine();
             _confirmed = false;
+            IsResponseWindowActive = false;
+            _pendingTrialTexture = null;
             SelectedEmotion = string.Empty;
             LastReactionTimeMs = 0;
-            _trialStartedAt = Time.realtimeSinceStartup;
+            _trialStartedAt = 0f;
+            ApplyTrialProgress(currentTrial, totalTrials);
             SetVisible(true);
+            EnsureWorldResponseControls();
+            ResetSelectableOptionButtons();
 
-            if (wallRenderer != null)
+            if (ShouldShowViewingCountdown(currentTrial))
             {
-                wallRenderer.material.mainTexture = texture;
+                _pendingTrialTexture = texture;
+                ApplyTexture(null);
+                SetInstructionText(Mathf.CeilToInt(Mathf.Max(0f, viewingDelaySeconds)));
+                SetResponseControlsVisible(false);
+                _responseRevealRoutine = StartCoroutine(RevealResponseControlsAfterViewingDelay());
+                return;
             }
+
+            ApplyTexture(texture);
+            ShowResponseControlsImmediately();
         }
 
         public void ConfirmEmotion(string emotion)
         {
-            if (!IsAllowedEmotion(emotion))
+            ConfirmEmotion(emotion, Mathf.RoundToInt((Time.realtimeSinceStartup - _trialStartedAt) * 1000f));
+        }
+
+        public void ConfirmEmotion(string emotion, int reactionTimeMs)
+        {
+            if (_confirmed || !TryNormalizeEmotion(emotion, out var normalizedEmotion))
             {
                 return;
             }
 
-            SelectedEmotion = emotion;
-            LastReactionTimeMs = Mathf.RoundToInt((Time.realtimeSinceStartup - _trialStartedAt) * 1000f);
+            SelectedEmotion = normalizedEmotion;
+            LastReactionTimeMs = Mathf.Max(0, reactionTimeMs);
             _confirmed = true;
         }
 
@@ -101,16 +195,505 @@ namespace TfgVrEkman.UI
             return false;
         }
 
+        private bool TryNormalizeEmotion(string value, out string normalizedEmotion)
+        {
+            normalizedEmotion = string.Empty;
+
+            if (string.IsNullOrWhiteSpace(value))
+            {
+                return false;
+            }
+
+            if (emotions == null || emotions.Length == 0)
+            {
+                return false;
+            }
+
+            var lookup = NormalizeLookup(value);
+            for (var i = 0; i < emotions.Length; i++)
+            {
+                if (NormalizeLookup(emotions[i]) == lookup)
+                {
+                    normalizedEmotion = emotions[i];
+                    return true;
+                }
+            }
+
+            if (lookup.Contains("alegr") || lookup.Contains("joy") || lookup.Contains("happ"))
+            {
+                normalizedEmotion = "alegria";
+                return IsAllowedEmotion(normalizedEmotion);
+            }
+
+            if (lookup.Contains("trist") || lookup.Contains("sad"))
+            {
+                normalizedEmotion = "tristesa";
+                return IsAllowedEmotion(normalizedEmotion);
+            }
+
+            if (lookup.Contains("ira") || lookup.Contains("anger") || lookup.Contains("rab") || lookup.Contains("enfad") || lookup.Contains("enoj"))
+            {
+                normalizedEmotion = "ira";
+                return IsAllowedEmotion(normalizedEmotion);
+            }
+
+            if (lookup.Contains("fastig") || lookup.Contains("fastic") || lookup.Contains("asco") || lookup.Contains("disgust"))
+            {
+                normalizedEmotion = "fastig";
+                return IsAllowedEmotion(normalizedEmotion);
+            }
+
+            if (lookup.Contains("por") || lookup.Contains("miedo") || lookup.Contains("fear"))
+            {
+                normalizedEmotion = "por";
+                return IsAllowedEmotion(normalizedEmotion);
+            }
+
+            if (lookup.Contains("neut") || lookup.Contains("neutral"))
+            {
+                normalizedEmotion = "neutre";
+                return IsAllowedEmotion(normalizedEmotion);
+            }
+
+            if (lookup.Contains("sorp") || lookup.Contains("surpris"))
+            {
+                normalizedEmotion = "sorpresa";
+                return IsAllowedEmotion(normalizedEmotion);
+            }
+
+            return false;
+        }
+
+        private void ResolveResponseGroup()
+        {
+            if (responseGroup == null)
+            {
+                responseGroup = GetComponentInChildren<TimedButtonResponseGroup>(true);
+            }
+
+            if (responseRoot == null && responseGroup != null)
+            {
+                responseRoot = responseGroup.gameObject;
+            }
+        }
+
+        private void BindResponseGroup()
+        {
+            ResolveResponseGroup();
+
+            if (responseGroup == null)
+            {
+                return;
+            }
+
+            responseGroup.ResponseSubmitted -= HandleTrackedResponse;
+            responseGroup.ResponseSubmitted += HandleTrackedResponse;
+        }
+
+        private void UnbindResponseGroup()
+        {
+            if (responseGroup != null)
+            {
+                responseGroup.ResponseSubmitted -= HandleTrackedResponse;
+            }
+        }
+
+        private void HandleTrackedResponse(TimedButtonResponse response)
+        {
+            if (response != null)
+            {
+                ConfirmEmotion(response.Value, response.ReactionTimeMs);
+            }
+        }
+
         private void SetVisible(bool visible)
         {
-            if (root != null)
+            ResolveVisibilityRoot().SetActive(visible);
+        }
+
+        private void SetResponseControlsVisible(bool visible)
+        {
+            var responseCanvas = ResolveWorldResponseCanvas();
+            if (responseCanvas != null)
             {
-                root.SetActive(visible);
+                responseCanvas.gameObject.SetActive(visible);
+            }
+
+            if (responseRoot != null)
+            {
+                responseRoot.SetActive(visible);
+            }
+        }
+
+        private void ResetSelectableOptionButtons()
+        {
+            ResetSelectableOptionButtons(GetComponentsInChildren<SelectableOptionButton>(true));
+
+            if (responseRoot != null && !responseRoot.transform.IsChildOf(transform))
+            {
+                ResetSelectableOptionButtons(responseRoot.GetComponentsInChildren<SelectableOptionButton>(true));
+            }
+
+            if (EventSystem.current != null)
+            {
+                EventSystem.current.SetSelectedGameObject(null);
+            }
+        }
+
+        private static void ResetSelectableOptionButtons(SelectableOptionButton[] options)
+        {
+            for (var i = 0; i < options.Length; i++)
+            {
+                if (options[i] != null)
+                {
+                    options[i].SetSelected(false);
+                }
+            }
+        }
+
+        private GameObject ResolveVisibilityRoot()
+        {
+            if (root != null && (root == gameObject || root.transform.IsChildOf(transform)))
+            {
+                return root;
+            }
+
+            return gameObject;
+        }
+
+        private void ResolveCanvasTargets()
+        {
+            if (canvasRawImage == null)
+            {
+                var rawImages = GetComponentsInChildren<RawImage>(true);
+                if (rawImages.Length == 1)
+                {
+                    canvasRawImage = rawImages[0];
+                }
+            }
+
+            if (canvasImage == null)
+            {
+                var faceImageTransform = transform.Find("FacePlaceholder");
+                if (faceImageTransform != null)
+                {
+                    canvasImage = faceImageTransform.GetComponent<Image>();
+                }
+            }
+
+            if (canvasImage == null)
+            {
+                var images = GetComponentsInChildren<Image>(true);
+                if (images.Length == 1)
+                {
+                    canvasImage = images[0];
+                }
+            }
+        }
+
+        private void ResolveProgressReferences()
+        {
+            if (progressLabel == null)
+            {
+                var labelTransform = transform.Find("ProgressLabel");
+                progressLabel = labelTransform != null
+                    ? labelTransform.GetComponent<TMP_Text>()
+                    : null;
+            }
+
+            if (progressLabel == null)
+            {
+                var labels = GetComponentsInChildren<TMP_Text>(true);
+                for (var i = 0; i < labels.Length; i++)
+                {
+                    var current = labels[i];
+                    if (current != null && NormalizeLookup(current.gameObject.name).Contains("progress"))
+                    {
+                        progressLabel = current;
+                        break;
+                    }
+                }
+            }
+
+            if (progressBar == null)
+            {
+                progressBar = GetComponentInChildren<ProgressBarUI>(true);
+            }
+        }
+
+        private void ResolveInstructionReferences()
+        {
+            if (instructionLabel == null)
+            {
+                instructionLabel = FindTextChild("Question");
+            }
+
+            if (secondaryInstructionLabel == null)
+            {
+                secondaryInstructionLabel = FindTextChild("Subtitle");
+            }
+        }
+
+        private TMP_Text FindTextChild(string childName)
+        {
+            var labels = GetComponentsInChildren<TMP_Text>(true);
+            for (var i = 0; i < labels.Length; i++)
+            {
+                var current = labels[i];
+                if (current != null && current.gameObject.name == childName && !IsUnderResponseRoot(current.transform))
+                {
+                    return current;
+                }
+            }
+
+            return null;
+        }
+
+        private bool IsUnderResponseRoot(Transform target)
+        {
+            return target != null && responseRoot != null && target.IsChildOf(responseRoot.transform);
+        }
+
+        private void SetInstructionText(int remainingSeconds)
+        {
+            ResolveInstructionReferences();
+
+            if (instructionLabel != null)
+            {
+                instructionLabel.text = viewingPrompt;
+            }
+
+            if (secondaryInstructionLabel != null)
+            {
+                secondaryInstructionLabel.text = remainingSeconds > 0
+                    ? string.Format(countdownPrompt, remainingSeconds)
+                    : responsePrompt;
+                return;
+            }
+
+            if (instructionLabel != null && remainingSeconds > 0)
+            {
+                instructionLabel.text = viewingPrompt + "\n" + remainingSeconds;
+            }
+        }
+
+        private IEnumerator RevealResponseControlsAfterViewingDelay()
+        {
+            responseGroup?.ClearResponse();
+
+            var delay = Mathf.Max(0f, viewingDelaySeconds);
+            if (delay > 0f)
+            {
+                var revealAt = Time.realtimeSinceStartup + delay;
+                while (Time.realtimeSinceStartup < revealAt)
+                {
+                    var remaining = Mathf.Max(1, Mathf.CeilToInt(revealAt - Time.realtimeSinceStartup));
+                    SetInstructionText(remaining);
+                    yield return null;
+                }
+            }
+
+            ApplyTexture(_pendingTrialTexture);
+            _pendingTrialTexture = null;
+            SetInstructionText(0);
+            EnsureWorldResponseControls();
+            SetResponseControlsVisible(true);
+            ResetSelectableOptionButtons();
+            _trialStartedAt = Time.realtimeSinceStartup;
+            IsResponseWindowActive = true;
+            responseGroup?.BeginResponseWindow();
+            _responseRevealRoutine = null;
+        }
+
+        private bool ShouldShowViewingCountdown(int currentTrial)
+        {
+            return viewingDelaySeconds > 0f && currentTrial <= 1;
+        }
+
+        private void ShowResponseControlsImmediately()
+        {
+            SetInstructionText(0);
+            EnsureWorldResponseControls();
+            SetResponseControlsVisible(true);
+            ResetSelectableOptionButtons();
+            _trialStartedAt = Time.realtimeSinceStartup;
+            IsResponseWindowActive = true;
+            responseGroup?.BeginResponseWindow();
+        }
+
+        private void StopResponseRevealRoutine()
+        {
+            if (_responseRevealRoutine == null)
+            {
+                return;
+            }
+
+            StopCoroutine(_responseRevealRoutine);
+            _responseRevealRoutine = null;
+        }
+
+        private void EnsureWorldResponseControls()
+        {
+            ResolveWorldResponseCanvas();
+            ReparentResponseRootToWorldCanvas();
+        }
+
+        private RectTransform ResolveWorldResponseCanvas()
+        {
+            if (_worldResponseCanvas == null)
+            {
+                _worldResponseCanvas = worldResponseCanvas;
+            }
+
+            return _worldResponseCanvas;
+        }
+
+        private void ReparentResponseRootToWorldCanvas()
+        {
+            if (_worldResponseCanvas == null || responseRoot == null || responseRoot.transform.parent == _worldResponseCanvas)
+            {
+                return;
+            }
+
+            responseRoot.transform.SetParent(_worldResponseCanvas, false);
+
+            var responseRect = responseRoot.transform as RectTransform;
+            if (responseRect != null)
+            {
+                responseRect.anchorMin = new Vector2(0.5f, 0.5f);
+                responseRect.anchorMax = new Vector2(0.5f, 0.5f);
+                responseRect.pivot = new Vector2(0.5f, 0.5f);
+                responseRect.anchoredPosition = Vector2.zero;
+                responseRect.localRotation = Quaternion.identity;
+                responseRect.localScale = Vector3.one;
+                responseRect.localPosition = Vector3.zero;
             }
             else
             {
-                gameObject.SetActive(visible);
+                responseRoot.transform.localPosition = Vector3.zero;
+                responseRoot.transform.localRotation = Quaternion.identity;
+                responseRoot.transform.localScale = Vector3.one;
             }
+        }
+
+        private void ApplyTrialProgress(int currentTrial, int totalTrials)
+        {
+            ResolveProgressReferences();
+
+            var total = Mathf.Max(0, totalTrials);
+            var current = total > 0 ? Mathf.Clamp(currentTrial, 1, total) : 0;
+
+            if (progressLabel != null)
+            {
+                progressLabel.text = total > 0
+                    ? "IMATGE " + current + " DE " + total
+                    : "IMATGE";
+            }
+
+            if (progressBar != null)
+            {
+                progressBar.SetProgress(total > 0 ? current / (float)total : 0f);
+            }
+        }
+
+        private void ApplyTexture(Texture2D texture)
+        {
+            if (wallRenderer != null)
+            {
+                wallRenderer.material.mainTexture = texture;
+            }
+
+            if (canvasRawImage != null)
+            {
+                canvasRawImage.texture = texture;
+                canvasRawImage.color = texture != null ? visibleCanvasColor : emptyCanvasColor;
+            }
+
+            if (canvasImage != null)
+            {
+                canvasImage.sprite = BuildSprite(texture);
+                canvasImage.color = texture != null ? visibleCanvasColor : emptyCanvasColor;
+                SetPlaceholderLabelsVisible(texture == null);
+            }
+        }
+
+        private void SetPlaceholderLabelsVisible(bool visible)
+        {
+            if (canvasImage == null)
+            {
+                return;
+            }
+
+            var tmpLabels = canvasImage.GetComponentsInChildren<TMPro.TMP_Text>(true);
+            for (var i = 0; i < tmpLabels.Length; i++)
+            {
+                if (tmpLabels[i] != null)
+                {
+                    tmpLabels[i].gameObject.SetActive(visible);
+                }
+            }
+
+            var uiLabels = canvasImage.GetComponentsInChildren<Text>(true);
+            for (var i = 0; i < uiLabels.Length; i++)
+            {
+                if (uiLabels[i] != null)
+                {
+                    uiLabels[i].gameObject.SetActive(visible);
+                }
+            }
+        }
+
+        private Sprite BuildSprite(Texture2D texture)
+        {
+            ReleaseRuntimeSprite();
+
+            if (texture == null)
+            {
+                return null;
+            }
+
+            _runtimeSprite = Sprite.Create(
+                texture,
+                new Rect(0f, 0f, texture.width, texture.height),
+                new Vector2(0.5f, 0.5f));
+
+            return _runtimeSprite;
+        }
+
+        private void ReleaseRuntimeSprite()
+        {
+            if (_runtimeSprite != null)
+            {
+                Destroy(_runtimeSprite);
+                _runtimeSprite = null;
+            }
+        }
+
+        private static string NormalizeLookup(string value)
+        {
+            if (string.IsNullOrWhiteSpace(value))
+            {
+                return string.Empty;
+            }
+
+            var decomposed = value.Trim().ToLowerInvariant().Normalize(NormalizationForm.FormD);
+            var builder = new StringBuilder(decomposed.Length);
+
+            for (var i = 0; i < decomposed.Length; i++)
+            {
+                var current = decomposed[i];
+                if (CharUnicodeInfo.GetUnicodeCategory(current) == UnicodeCategory.NonSpacingMark)
+                {
+                    continue;
+                }
+
+                if (char.IsLetterOrDigit(current))
+                {
+                    builder.Append(current);
+                }
+            }
+
+            return builder.ToString();
         }
     }
 }

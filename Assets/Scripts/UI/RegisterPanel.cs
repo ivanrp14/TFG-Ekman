@@ -106,14 +106,17 @@ namespace TfgVrEkman.UI
 
         private void SetVisible(bool visible)
         {
-            if (root != null)
+            ResolveVisibilityRoot().SetActive(visible);
+        }
+
+        private GameObject ResolveVisibilityRoot()
+        {
+            if (root != null && (root == gameObject || root.transform.IsChildOf(transform)))
             {
-                root.SetActive(visible);
+                return root;
             }
-            else
-            {
-                gameObject.SetActive(visible);
-            }
+
+            return gameObject;
         }
     }
 }

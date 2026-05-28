@@ -21,6 +21,11 @@ namespace TfgVrEkman
             }
         }
 
+        public static string DataDirectory
+        {
+            get { return RootDirectory; }
+        }
+
         public static void SaveRuntimeState(SessionRuntimeState state)
         {
             if (state != null)
@@ -82,6 +87,11 @@ namespace TfgVrEkman
         public static List<string> GetPendingBulkFiles()
         {
             return new List<string>(Directory.GetFiles(RootDirectory, "bulk_*.json"));
+        }
+
+        public static List<string> GetJsonBackupFiles()
+        {
+            return new List<string>(Directory.GetFiles(RootDirectory, "*.json"));
         }
 
         public static void Delete(string absolutePath)

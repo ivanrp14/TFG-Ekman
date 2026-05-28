@@ -72,7 +72,14 @@ namespace TfgVrEkman.Api
             }
 
             Instance = this;
-            DontDestroyOnLoad(gameObject);
+        }
+
+        protected virtual void OnDestroy()
+        {
+            if (Instance == this)
+            {
+                Instance = null;
+            }
         }
 
         public IEnumerator HealthCheck(Action<bool, string> onComplete)
@@ -108,16 +115,6 @@ namespace TfgVrEkman.Api
         public IEnumerator PatchJson(string path, object payload, Action<ApiRequestResult> onComplete, int? maxRetries = null)
         {
             yield return SendTextRequest("PATCH", path, payload, onComplete, maxRetries);
-        }
-
-        public IEnumerator PostJsonCandidates(string[] paths, object payload, Action<ApiRequestResult> onComplete, int? maxRetries = null)
-        {
-            yield return SendTextCandidates(UnityWebRequest.kHttpVerbPOST, paths, payload, onComplete, maxRetries);
-        }
-
-        public IEnumerator PatchJsonCandidates(string[] paths, object payload, Action<ApiRequestResult> onComplete, int? maxRetries = null)
-        {
-            yield return SendTextCandidates("PATCH", paths, payload, onComplete, maxRetries);
         }
 
         public IEnumerator DownloadTextureCandidates(string[] paths, Action<Texture2D, ApiRequestResult> onComplete, int? maxRetries = null)
@@ -173,30 +170,6 @@ namespace TfgVrEkman.Api
             }
         }
 
-        private IEnumerator SendTextCandidates(string method, string[] paths, object payload, Action<ApiRequestResult> onComplete, int? maxRetries)
-        {
-            ApiRequestResult lastResult = null;
-            for (var i = 0; i < paths.Length; i++)
-            {
-                ApiRequestResult currentResult = null;
-                yield return SendTextRequest(method, paths[i], payload, response => currentResult = response, maxRetries);
-                lastResult = currentResult;
-
-                if (currentResult != null && currentResult.Success)
-                {
-                    onComplete?.Invoke(currentResult);
-                    yield break;
-                }
-
-                if (currentResult == null || !IsEndpointMissing(currentResult))
-                {
-                    break;
-                }
-            }
-
-            onComplete?.Invoke(lastResult);
-        }
-
         private IEnumerator SendTextRequest(string method, string path, object payload, Action<ApiRequestResult> onComplete, int? maxRetries)
         {
             var requestBody = payload is string rawJson ? rawJson : (payload != null ? MiniJson.Serialize(payload) : string.Empty);
@@ -225,7 +198,7 @@ namespace TfgVrEkman.Api
             {
                 Success = false,
                 StatusCode = 0,
-                ErrorMessage = "Request failed after retries: " + path,
+                ErrorMessage = "La petició ha fallat després dels reintents: " + path,
                 Path = path
             });
         }
@@ -267,7 +240,7 @@ namespace TfgVrEkman.Api
             {
                 Success = false,
                 StatusCode = 0,
-                ErrorMessage = "Texture request failed after retries: " + path,
+                ErrorMessage = "La petició de textura ha fallat després dels reintents: " + path,
                 Path = path
             });
         }
@@ -284,6 +257,7 @@ namespace TfgVrEkman.Api
             {
                 var payloadBytes = Encoding.UTF8.GetBytes(string.IsNullOrEmpty(jsonPayload) ? "{}" : jsonPayload);
                 request.uploadHandler = new UploadHandlerRaw(payloadBytes);
+                request.uploadHandler.contentType = "application/json";
                 request.SetRequestHeader("Content-Type", "application/json");
             }
 

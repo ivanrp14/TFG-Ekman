@@ -32,7 +32,6 @@ public class GameManager : MonoBehaviour
         }
 
         Instance = this;
-        DontDestroyOnLoad(gameObject);
 
         if (sessionFlow == null)
         {
@@ -40,11 +39,11 @@ public class GameManager : MonoBehaviour
         }
     }
 
-    private void Start()
+    private void OnDestroy()
     {
-        if (sessionFlow != null)
+        if (Instance == this)
         {
-            sessionFlow.BeginFlow();
+            Instance = null;
         }
     }
 

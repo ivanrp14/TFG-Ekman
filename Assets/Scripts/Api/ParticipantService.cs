@@ -6,18 +6,17 @@ namespace TfgVrEkman.Api
 {
     public sealed class ParticipantService : MonoBehaviour
     {
-        public static ParticipantService Instance { get; private set; }
-
         [SerializeField] private ApiClient apiClient;
-
-        private void Awake()
-        {
-            Instance = this;
-        }
 
         public IEnumerator Create(ParticipantRequest request, Action<bool, ParticipantResponse, string> onComplete)
         {
             var client = ResolveClient();
+            if (client == null)
+            {
+                onComplete?.Invoke(false, null, "Error en registrar el participant: ApiClient no està configurat.");
+                yield break;
+            }
+
             ApiRequestResult result = null;
             yield return client.PostJson("/participants", request, response => result = response);
 
@@ -27,7 +26,7 @@ namespace TfgVrEkman.Api
                 yield break;
             }
 
-            onComplete?.Invoke(false, null, result != null ? result.ErrorMessage : "Participant registration failed");
+            onComplete?.Invoke(false, null, result != null ? result.ErrorMessage : "Error en registrar el participant");
         }
 
         private ApiClient ResolveClient()
