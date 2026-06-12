@@ -366,8 +366,8 @@ RectTransform:
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 0, y: 0}
   m_AnchorMax: {x: 1, y: 1}
-  m_AnchoredPosition: {x: 0, y: 0}
-  m_SizeDelta: {x: 0, y: 0}
+  m_AnchoredPosition: {x: -75.87506, y: 0}
+  m_SizeDelta: {x: 151.7501, y: 0}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!114 &29619065
 MonoBehaviour:
@@ -381,6 +381,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: a046b9a32f1d6c84888e976a4da600ef, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::LeanUIPanelAnimator
+  playOnEnable: 0
   duration: 0.24
   enterOffset: {x: 0, y: -18}
   startScale: 0.985
@@ -587,7 +588,7 @@ MonoBehaviour:
   m_fontMaterials: []
   m_fontColor32:
     serializedVersion: 2
-    rgba: 4294967295
+    rgba: 4283836944
   m_fontColor: {r: 0.0627451, g: 0.16470589, b: 0.3372549, a: 1}
   m_enableVertexGradient: 0
   m_colorMode: 3
@@ -600,12 +601,12 @@ MonoBehaviour:
   m_spriteAsset: {fileID: 0}
   m_tintAllSprites: 0
   m_StyleSheet: {fileID: 0}
-  m_TextStyleHashCode: 0
+  m_TextStyleHashCode: -1183493901
   m_overrideHtmlColors: 0
   m_faceColor:
     serializedVersion: 2
     rgba: 4294967295
-  m_fontSize: 22
+  m_fontSize: 18
   m_fontSizeBase: 22
   m_fontWeight: 400
   m_enableAutoSizing: 1
@@ -740,7 +741,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: UnityEngine.UI::UnityEngine.UI.Outline
   m_EffectColor: {r: 0.0627451, g: 0.16470589, b: 0.3372549, a: 1}
-  m_EffectDistance: {x: 1, y: -1}
+  m_EffectDistance: {x: 2, y: 2}
   m_UseGraphicAlpha: 1
 --- !u!114 &114634118
 MonoBehaviour:
@@ -1335,7 +1336,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: UnityEngine.UI::UnityEngine.UI.Outline
   m_EffectColor: {r: 0.0627451, g: 0.16470589, b: 0.3372549, a: 1}
-  m_EffectDistance: {x: 1, y: -1}
+  m_EffectDistance: {x: 2, y: 2}
   m_UseGraphicAlpha: 1
 --- !u!114 &137190289
 MonoBehaviour:
@@ -2159,8 +2160,8 @@ RectTransform:
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 0, y: 1}
   m_AnchorMax: {x: 0, y: 1}
-  m_AnchoredPosition: {x: 300, y: -235}
-  m_SizeDelta: {x: 1204.75, y: 170}
+  m_AnchoredPosition: {x: 465, y: -235}
+  m_SizeDelta: {x: 1113.75, y: 170}
   m_Pivot: {x: 0, y: 1}
 --- !u!114 &216801171
 MonoBehaviour:
@@ -2483,6 +2484,7 @@ MonoBehaviour:
   responsePromptKey: emotion.response_prompt
   viewingDelaySeconds: 5
   worldResponseCanvas: {fileID: 0}
+  preserveManualResponseLayout: 1
   emotions:
   - alegria
   - tristesa
@@ -2529,8 +2531,8 @@ RectTransform:
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 0, y: 0}
   m_AnchorMax: {x: 1, y: 1}
-  m_AnchoredPosition: {x: 0, y: 0}
-  m_SizeDelta: {x: 0, y: 0}
+  m_AnchoredPosition: {x: 86.625, y: 0}
+  m_SizeDelta: {x: 173.25, y: 0}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!114 &251447868
 MonoBehaviour:
@@ -2544,6 +2546,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: a046b9a32f1d6c84888e976a4da600ef, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::LeanUIPanelAnimator
+  playOnEnable: 0
   duration: 0.24
   enterOffset: {x: 0, y: -18}
   startScale: 0.985
@@ -2860,7 +2863,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: UnityEngine.UI::UnityEngine.UI.Outline
   m_EffectColor: {r: 0.0627451, g: 0.16470589, b: 0.3372549, a: 1}
-  m_EffectDistance: {x: 1, y: -1}
+  m_EffectDistance: {x: 2, y: 2}
   m_UseGraphicAlpha: 1
 --- !u!114 &334938177
 MonoBehaviour:
@@ -3592,6 +3595,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: a046b9a32f1d6c84888e976a4da600ef, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::LeanUIPanelAnimator
+  playOnEnable: 0
   duration: 0.24
   enterOffset: {x: 0, y: -18}
   startScale: 0.985
@@ -4405,7 +4409,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: UnityEngine.UI::UnityEngine.UI.Outline
   m_EffectColor: {r: 0.0627451, g: 0.16470589, b: 0.3372549, a: 1}
-  m_EffectDistance: {x: 1, y: -1}
+  m_EffectDistance: {x: 2, y: 2}
   m_UseGraphicAlpha: 1
 --- !u!114 &577575226
 MonoBehaviour:
@@ -4683,6 +4687,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: a046b9a32f1d6c84888e976a4da600ef, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::LeanUIPanelAnimator
+  playOnEnable: 0
   duration: 0.24
   enterOffset: {x: 0, y: -18}
   startScale: 0.985
@@ -5014,8 +5019,8 @@ RectTransform:
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 0, y: 1}
   m_AnchorMax: {x: 0, y: 1}
-  m_AnchoredPosition: {x: 0, y: -190}
-  m_SizeDelta: {x: 220, y: 240}
+  m_AnchoredPosition: {x: -227.75, y: -6}
+  m_SizeDelta: {x: 544.25, y: 614}
   m_Pivot: {x: 0, y: 1}
 --- !u!114 &747974860
 MonoBehaviour:
@@ -6191,8 +6196,8 @@ RectTransform:
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 0, y: 1}
   m_AnchorMax: {x: 0, y: 1}
-  m_AnchoredPosition: {x: 300, y: -146}
-  m_SizeDelta: {x: 960, y: 62}
+  m_AnchoredPosition: {x: 522.75, y: -146}
+  m_SizeDelta: {x: 1027.625, y: 62}
   m_Pivot: {x: 0, y: 1}
 --- !u!114 &980367160
 MonoBehaviour:
@@ -7002,7 +7007,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: UnityEngine.UI::UnityEngine.UI.Outline
   m_EffectColor: {r: 0.0627451, g: 0.16470589, b: 0.3372549, a: 1}
-  m_EffectDistance: {x: 1, y: -1}
+  m_EffectDistance: {x: 2, y: 2}
   m_UseGraphicAlpha: 1
 --- !u!114 &1135347163
 MonoBehaviour:
@@ -7161,9 +7166,7 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_text: 'ROSTRE
-
-    pendent'
+  m_text: Carregant imatge
   m_isRightToLeft: 0
   m_fontAsset: {fileID: 11400000, guid: 3d8ca3ec52cd3f945bb1e8cfa1e25a77, type: 2}
   m_sharedMaterial: {fileID: -8119414375180471407, guid: 3d8ca3ec52cd3f945bb1e8cfa1e25a77, type: 2}
@@ -8147,7 +8150,7 @@ GameObject:
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
-  m_IsActive: 1
+  m_IsActive: 0
 --- !u!224 &1385700220
 RectTransform:
   m_ObjectHideFlags: 0
@@ -8361,8 +8364,8 @@ RectTransform:
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 0, y: 1}
   m_AnchorMax: {x: 0, y: 1}
-  m_AnchoredPosition: {x: 300, y: -80}
-  m_SizeDelta: {x: 980, y: 72}
+  m_AnchoredPosition: {x: 511.25, y: -80}
+  m_SizeDelta: {x: 1026.125, y: 72}
   m_Pivot: {x: 0, y: 1}
 --- !u!114 &1444128639
 MonoBehaviour:
@@ -8683,7 +8686,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: UnityEngine.UI::UnityEngine.UI.Outline
   m_EffectColor: {r: 0.0627451, g: 0.16470589, b: 0.3372549, a: 1}
-  m_EffectDistance: {x: 1, y: -1}
+  m_EffectDistance: {x: 2, y: 2}
   m_UseGraphicAlpha: 1
 --- !u!114 &1547292265
 MonoBehaviour:
@@ -10579,7 +10582,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: UnityEngine.UI::UnityEngine.UI.Outline
   m_EffectColor: {r: 0.0627451, g: 0.16470589, b: 0.3372549, a: 1}
-  m_EffectDistance: {x: 1, y: -1}
+  m_EffectDistance: {x: 2, y: 2}
   m_UseGraphicAlpha: 1
 --- !u!114 &1964797444
 MonoBehaviour:
@@ -11270,7 +11273,7 @@ GameObject:
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
-  m_IsActive: 1
+  m_IsActive: 0
 --- !u!114 &2143315047
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -12646,6 +12649,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: 
   autoBuildOnAwake: 1
+  preserveManualUiEdits: 1
   screenInstructions: {fileID: 451232781}
   screenSelfAssessment: {fileID: 29619060}
   screenEmotion: {fileID: 251447864}

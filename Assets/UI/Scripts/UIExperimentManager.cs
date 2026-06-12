@@ -52,6 +52,7 @@ namespace TfgEkman.UI
 
         [Header("Scene")]
         [SerializeField] private bool autoBuildOnAwake = true;
+        [SerializeField] private bool preserveManualUiEdits = true;
         [SerializeField] private GameObject screenInstructions;
         [SerializeField] private GameObject screenSelfAssessment;
         [SerializeField] private GameObject screenEmotion;
@@ -149,10 +150,7 @@ namespace TfgEkman.UI
 
             RebindExistingUi();
             ApplyLocalizedStaticTexts();
-            ApplyReadableTextStyles();
-            ApplyReadableButtonSizing();
-            ApplyReadableLayout();
-            ApplyUiMotion();
+            ApplyGeneratedUiDefaultsIfAllowed();
         }
 
         private void EnsureBuilt()
@@ -171,12 +169,22 @@ namespace TfgEkman.UI
 
             RebindExistingUi();
             ApplyLocalizedStaticTexts();
+            ApplyGeneratedUiDefaultsIfAllowed();
+            HideLoadingOverlay();
+            ShowInstructions();
+        }
+
+        private void ApplyGeneratedUiDefaultsIfAllowed()
+        {
+            if (preserveManualUiEdits)
+            {
+                return;
+            }
+
             ApplyReadableTextStyles();
             ApplyReadableButtonSizing();
             ApplyReadableLayout();
             ApplyUiMotion();
-            HideLoadingOverlay();
-            ShowInstructions();
         }
 
         [ContextMenu("Rebuild UIScene UI")]

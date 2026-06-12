@@ -213,7 +213,7 @@ namespace TfgVrEkman
                 case "ui.emotion.neutral": return "Neutral";
                 case "ui.emotion.disgust": return "Disgust";
                 case "ui.emotion.surprise": return "Surprise";
-                case "ui.face.pending": return "FACE\npending";
+                case "ui.face.pending": return "Loading image";
                 case "ui.final.title": return "Thank you\nfor participating!";
                 case "ui.final.subtitle": return "Your answers have been recorded correctly.";
                 default: return key;
@@ -346,7 +346,7 @@ namespace TfgVrEkman
                 case "ui.emotion.neutral": return "Neutral";
                 case "ui.emotion.disgust": return "Asco";
                 case "ui.emotion.surprise": return "Sorpresa";
-                case "ui.face.pending": return "ROSTRO\npendiente";
+                case "ui.face.pending": return "Cargando imagen";
                 case "ui.final.title": return "\u00a1Muchas gracias\npor participar!";
                 case "ui.final.subtitle": return "Tus respuestas se han registrado correctamente.";
                 default: return key;
@@ -479,7 +479,7 @@ namespace TfgVrEkman
                 case "ui.emotion.neutral": return "Neutre";
                 case "ui.emotion.disgust": return "F\u00e0stic";
                 case "ui.emotion.surprise": return "Sorpresa";
-                case "ui.face.pending": return "ROSTRE\npendent";
+                case "ui.face.pending": return "Carregant imatge";
                 case "ui.final.title": return "Moltes gr\u00e0cies\nper participar!";
                 case "ui.final.subtitle": return "Les teves respostes s'han registrat correctament.";
                 default: return key;

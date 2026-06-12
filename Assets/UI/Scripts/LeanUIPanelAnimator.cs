@@ -3,6 +3,7 @@ using UnityEngine;
 
 public sealed class LeanUIPanelAnimator : MonoBehaviour
 {
+    [SerializeField] private bool playOnEnable;
     [SerializeField] private float duration = 0.24f;
     [SerializeField] private Vector2 enterOffset = new Vector2(0f, -18f);
     [SerializeField] private float startScale = 0.985f;
@@ -27,7 +28,10 @@ public sealed class LeanUIPanelAnimator : MonoBehaviour
         }
 
         CacheBasePose();
-        PlayIn();
+        if (playOnEnable)
+        {
+            PlayIn();
+        }
     }
 
     private void OnDisable()

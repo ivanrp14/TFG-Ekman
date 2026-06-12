@@ -28,6 +28,7 @@ namespace TfgVrEkman.UI
         [SerializeField] private string responsePromptKey = "emotion.response_prompt";
         [SerializeField, Min(0f)] private float viewingDelaySeconds = 5f;
         [SerializeField] private RectTransform worldResponseCanvas;
+        [SerializeField] private bool preserveManualResponseLayout = true;
         [SerializeField] private string[] emotions =
         {
             "alegria",
@@ -542,7 +543,7 @@ namespace TfgVrEkman.UI
             responseGroup?.ClearResponse();
             EnsureWorldResponseControls();
             SetResponseControlsVisible(true);
-            ApplyEmotionButtonLayout();
+            ApplyEmotionButtonLayoutIfAllowed();
             ResetSelectableOptionButtons();
             SetResponseButtonsInteractable(false);
             IsResponseWindowActive = false;
@@ -553,7 +554,7 @@ namespace TfgVrEkman.UI
             responseGroup?.ClearResponse();
             EnsureWorldResponseControls();
             SetResponseControlsVisible(true);
-            ApplyEmotionButtonLayout();
+            ApplyEmotionButtonLayoutIfAllowed();
             ResetSelectableOptionButtons();
             SetResponseButtonsInteractable(true);
         }
@@ -611,6 +612,16 @@ namespace TfgVrEkman.UI
                 responseRoot.transform.localRotation = Quaternion.identity;
                 responseRoot.transform.localScale = Vector3.one;
             }
+        }
+
+        private void ApplyEmotionButtonLayoutIfAllowed()
+        {
+            if (preserveManualResponseLayout)
+            {
+                return;
+            }
+
+            ApplyEmotionButtonLayout();
         }
 
         private void ApplyEmotionButtonLayout()
@@ -887,7 +898,7 @@ namespace TfgVrEkman.UI
                 }
             }
 
-            ApplyEmotionButtonLayout();
+            ApplyEmotionButtonLayoutIfAllowed();
         }
 
         private static string ResolveEmotionDisplayName(string value)
