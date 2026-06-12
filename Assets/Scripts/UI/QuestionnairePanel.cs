@@ -15,8 +15,7 @@ namespace TfgVrEkman.UI
         [SerializeField] private string freeNotes = string.Empty;
 
         private bool _confirmed;
-        private string _questionnaireId = string.Empty;
-        private string _questionnaireVersion = string.Empty;
+        private QuestionnaireFormMetadata _formMetadata;
         private readonly List<QuestionnaireAnswer> _answers = new List<QuestionnaireAnswer>();
 
         public bool HasConfirmed
@@ -31,12 +30,12 @@ namespace TfgVrEkman.UI
 
         public string QuestionnaireId
         {
-            get { return _questionnaireId; }
+            get { return _formMetadata != null ? _formMetadata.definition_id : string.Empty; }
         }
 
         public string QuestionnaireVersion
         {
-            get { return _questionnaireVersion; }
+            get { return _formMetadata != null ? _formMetadata.version : string.Empty; }
         }
 
         public void ResetConfirmation()
@@ -64,8 +63,7 @@ namespace TfgVrEkman.UI
         {
             return new QuestionnaireRequest
             {
-                questionnaire_id = _questionnaireId ?? string.Empty,
-                questionnaire_version = _questionnaireVersion ?? string.Empty,
+                _form = _formMetadata,
                 comentari = freeNotes ?? string.Empty,
                 answers = new List<QuestionnaireAnswer>(_answers)
             };
@@ -73,8 +71,16 @@ namespace TfgVrEkman.UI
 
         public void SetQuestionnaireMetadata(QuestionnaireDefinitionResponse definition)
         {
-            _questionnaireId = definition != null ? definition.QuestionnaireId ?? string.Empty : string.Empty;
-            _questionnaireVersion = definition != null ? definition.version ?? string.Empty : string.Empty;
+            _formMetadata = definition != null
+                ? new QuestionnaireFormMetadata
+                {
+                    definition_id = definition.DefinitionId ?? string.Empty,
+                    name = definition.name ?? string.Empty,
+                    title = definition.DisplayTitle ?? string.Empty,
+                    version = definition.version ?? string.Empty,
+                    lang = definition.lang ?? string.Empty
+                }
+                : null;
         }
 
         public void RecordAnswer(QuestionnaireAnswer answer)
@@ -82,6 +88,15 @@ namespace TfgVrEkman.UI
             if (answer == null)
             {
                 return;
+            }
+
+            if (answer.response_time_ms <= 0 && answer.temps_reaccio_ms > 0)
+            {
+                answer.response_time_ms = answer.temps_reaccio_ms;
+            }
+            else if (answer.temps_reaccio_ms <= 0 && answer.response_time_ms > 0)
+            {
+                answer.temps_reaccio_ms = answer.response_time_ms;
             }
 
             _answers.Add(answer);
@@ -98,7 +113,18 @@ namespace TfgVrEkman.UI
     {
         public string questionId;
         public string field;
+        public string type = "word_list";
         public string prompt;
+        public bool required;
+        public int order;
+        public bool hasMin;
+        public bool hasMax;
+        public float min;
+        public float max;
+        public string minLabel;
+        public string maxLabel;
+        public string visibleIfField;
+        public bool visibleIfEquals;
         public string[] labels = Array.Empty<string>();
         public string[] values = Array.Empty<string>();
         public int[] numericValues = Array.Empty<int>();
@@ -110,7 +136,23 @@ namespace TfgVrEkman.UI
         {
             if (definition == null || definition.ResolvedQuestions.Length == 0)
             {
-                return BuildDefaultSteps(defaultScaleMin, defaultScaleMax);
+                if (definition == null || definition.ResolvedFields.Length == 0)
+                {
+                    return BuildDefaultSteps(defaultScaleMin, defaultScaleMax);
+                }
+            }
+
+            if (definition.ResolvedFields.Length > 0)
+            {
+                var fields = ResolveOrderedFields(definition.ResolvedFields);
+                var fieldSteps = new QuestionnaireQuestionStep[fields.Length];
+
+                for (var i = 0; i < fields.Length; i++)
+                {
+                    fieldSteps[i] = BuildFieldStep(fields[i], i);
+                }
+
+                return fieldSteps.Length > 0 ? fieldSteps : BuildDefaultSteps(defaultScaleMin, defaultScaleMax);
             }
 
             var questions = ResolveOrderedQuestions(definition.ResolvedQuestions);
@@ -128,14 +170,22 @@ namespace TfgVrEkman.UI
         {
             return new[]
             {
-                CreateScaleStep("activacio", "Nivel de activacion", defaultScaleMin, defaultScaleMax),
-                CreateScaleStep("valencia", "Valencia emocional", defaultScaleMin, defaultScaleMax),
+                CreateScaleStep("activacio", AppLocalization.T("question.default.activation"), defaultScaleMin, defaultScaleMax),
+                CreateScaleStep("valencia", AppLocalization.T("question.default.valence"), defaultScaleMin, defaultScaleMax),
                 CreateOptionStep(
                     "emocio_dominant",
-                    "Emocion dominante ahora mismo",
-                    new[] { "Neutre", "Alegria", "Tristesa", "Ira", "Fastig", "Por" },
+                    AppLocalization.T("question.default.dominant_emotion"),
+                    new[]
+                    {
+                        AppLocalization.T("ui.emotion.neutral"),
+                        AppLocalization.T("ui.emotion.joy"),
+                        AppLocalization.T("ui.emotion.sadness"),
+                        AppLocalization.T("ui.emotion.anger"),
+                        AppLocalization.T("ui.emotion.disgust"),
+                        AppLocalization.T("ui.emotion.fear")
+                    },
                     new[] { "neutre", "alegria", "tristesa", "ira", "fastig", "por" }),
-                CreateScaleStep("cansament", "Nivel de cansancio", defaultScaleMin, defaultScaleMax)
+                CreateScaleStep("cansament", AppLocalization.T("question.default.fatigue"), defaultScaleMin, defaultScaleMax)
             };
         }
 
@@ -221,6 +271,7 @@ namespace TfgVrEkman.UI
                 {
                     questionId = question.QuestionId,
                     field = ResolveResponseField(question, index),
+                    type = "word_list",
                     prompt = question.DisplayTitle,
                     labels = labels,
                     values = values,
@@ -241,6 +292,7 @@ namespace TfgVrEkman.UI
                 {
                     questionId = question.QuestionId,
                     field = ResolveResponseField(question, index),
+                    type = "word_list",
                     prompt = question.DisplayTitle,
                     labels = labelsFromDefinition,
                     values = labelsFromDefinition,
@@ -254,6 +306,80 @@ namespace TfgVrEkman.UI
                 question.min_value != 0 ? question.min_value : defaultScaleMin,
                 question.max_value != 0 ? question.max_value : defaultScaleMax,
                 question.QuestionId);
+        }
+
+        private static QuestionnaireQuestionStep BuildFieldStep(QuestionnaireDefinitionField field, int index)
+        {
+            var fieldName = field != null && !string.IsNullOrWhiteSpace(field.field)
+                ? field.field
+                : "field_" + index;
+            var fieldType = field != null && !string.IsNullOrWhiteSpace(field.type)
+                ? field.type.Trim()
+                : "word_list";
+            var options = ResolveOrderedOptions(field != null ? field.ResolvedOptions : null);
+            var labels = new string[options.Length];
+            var values = new string[options.Length];
+            var numericValues = new int[options.Length];
+
+            for (var i = 0; i < options.Length; i++)
+            {
+                labels[i] = options[i].DisplayLabel;
+                values[i] = options[i].ResponseValue;
+                numericValues[i] = options[i].NumericValue != 0
+                    ? options[i].NumericValue
+                    : ResolveNumericValue(values[i], i + 1);
+            }
+
+            if (string.Equals(fieldType, "number_pair", StringComparison.OrdinalIgnoreCase) && values.Length < 2)
+            {
+                labels = new[] { AppLocalization.T("question.number_1"), AppLocalization.T("question.number_2") };
+                values = new[] { "number_1", "number_2" };
+                numericValues = new[] { 1, 2 };
+            }
+            else if (string.Equals(fieldType, "boolean", StringComparison.OrdinalIgnoreCase) && values.Length == 0)
+            {
+                labels = new[] { AppLocalization.T("question.boolean.yes"), AppLocalization.T("question.boolean.no") };
+                values = new[] { "true", "false" };
+                numericValues = new[] { 1, 0 };
+            }
+            else if (string.Equals(fieldType, "likert_1_7", StringComparison.OrdinalIgnoreCase) && values.Length == 0)
+            {
+                labels = BuildNumericLabels(1, 7);
+                values = labels;
+                numericValues = BuildNumericValues(1, 7);
+            }
+            else if (string.Equals(fieldType, "numeric_scale", StringComparison.OrdinalIgnoreCase) && values.Length == 0)
+            {
+                var min = ResolveScaleMin(field, 1);
+                var max = ResolveScaleMax(field, 5);
+                labels = BuildNumericLabels(min, max);
+                values = labels;
+                numericValues = BuildNumericValues(min, max);
+            }
+
+            var config = field != null ? field.config : null;
+            var visibleIf = config != null ? config.visible_if : null;
+
+            return new QuestionnaireQuestionStep
+            {
+                questionId = fieldName,
+                field = fieldName,
+                type = fieldType,
+                prompt = field != null ? field.DisplayLabel : fieldName,
+                required = field != null && field.required,
+                order = field != null ? field.ordre : index + 1,
+                hasMin = config != null && Mathf.Abs(config.min) > Mathf.Epsilon,
+                hasMax = config != null && Mathf.Abs(config.max) > Mathf.Epsilon,
+                min = config != null ? config.min : 0f,
+                max = config != null ? config.max : 0f,
+                minLabel = config != null ? config.min_label ?? string.Empty : string.Empty,
+                maxLabel = config != null ? config.max_label ?? string.Empty : string.Empty,
+                visibleIfField = visibleIf != null ? visibleIf.field ?? string.Empty : string.Empty,
+                visibleIfEquals = visibleIf != null && visibleIf.equals,
+                labels = labels,
+                values = values,
+                numericValues = numericValues
+            };
         }
 
         private static string ResolveResponseField(QuestionnaireDefinitionQuestion question, int index)
@@ -279,6 +405,11 @@ namespace TfgVrEkman.UI
         private static QuestionnaireDefinitionQuestion[] ResolveOrderedQuestions(QuestionnaireDefinitionQuestion[] questions)
         {
             return SortByOrder(questions, question => question != null ? question.ordre : 0);
+        }
+
+        private static QuestionnaireDefinitionField[] ResolveOrderedFields(QuestionnaireDefinitionField[] fields)
+        {
+            return SortByOrder(fields, field => field != null ? field.ordre : 0);
         }
 
         private static QuestionnaireDefinitionOption[] ResolveOrderedOptions(QuestionnaireDefinitionOption[] options)
@@ -361,7 +492,9 @@ namespace TfgVrEkman.UI
             {
                 questionId = !string.IsNullOrWhiteSpace(questionId) ? questionId : field,
                 field = field,
+                type = "word_list",
                 prompt = prompt,
+                order = 0,
                 labels = labels,
                 values = values,
                 numericValues = numericValues
@@ -382,7 +515,9 @@ namespace TfgVrEkman.UI
             {
                 questionId = field,
                 field = field,
+                type = "word_list",
                 prompt = prompt,
+                order = 0,
                 labels = labels ?? Array.Empty<string>(),
                 values = values ?? Array.Empty<string>(),
                 numericValues = numericValues
@@ -415,6 +550,50 @@ namespace TfgVrEkman.UI
                 ? result
                 : fallback;
         }
+
+        private static string[] BuildNumericLabels(int minValue, int maxValue)
+        {
+            var count = Mathf.Max(0, maxValue - minValue + 1);
+            var labels = new string[count];
+            for (var i = 0; i < count; i++)
+            {
+                labels[i] = (minValue + i).ToString(CultureInfo.InvariantCulture);
+            }
+
+            return labels;
+        }
+
+        private static int[] BuildNumericValues(int minValue, int maxValue)
+        {
+            var count = Mathf.Max(0, maxValue - minValue + 1);
+            var values = new int[count];
+            for (var i = 0; i < count; i++)
+            {
+                values[i] = minValue + i;
+            }
+
+            return values;
+        }
+
+        private static int ResolveScaleMin(QuestionnaireDefinitionField field, int fallback)
+        {
+            if (field != null && field.config != null && Mathf.Abs(field.config.min) > Mathf.Epsilon)
+            {
+                return Mathf.RoundToInt(field.config.min);
+            }
+
+            return fallback;
+        }
+
+        private static int ResolveScaleMax(QuestionnaireDefinitionField field, int fallback)
+        {
+            if (field != null && field.config != null && Mathf.Abs(field.config.max) > Mathf.Epsilon)
+            {
+                return Mathf.RoundToInt(field.config.max);
+            }
+
+            return fallback;
+        }
     }
 
     public static class QuestionnaireResponseRecorder
@@ -435,11 +614,43 @@ namespace TfgVrEkman.UI
                 question_id = step.questionId,
                 key = step.field,
                 field = step.field,
-                value = response.Value,
+                type = step.type,
+                value = ResolveResponseValue(step, response),
+                label = step.prompt,
                 numeric_value = response.NumericValue,
+                response_time_ms = response.ReactionTimeMs,
                 temps_reaccio_ms = response.ReactionTimeMs,
-                ordre = order
+                ordre = step.order > 0 ? step.order : order
             });
+        }
+
+        public static object ResolveResponseValue(QuestionnaireQuestionStep step, TimedButtonResponse response)
+        {
+            if (step == null || response == null)
+            {
+                return string.Empty;
+            }
+
+            if (string.Equals(step.type, "boolean", StringComparison.OrdinalIgnoreCase))
+            {
+                return string.Equals(response.Value, "true", StringComparison.OrdinalIgnoreCase) ||
+                       response.NumericValue == 1;
+            }
+
+            if (string.Equals(step.type, "likert_1_7", StringComparison.OrdinalIgnoreCase) ||
+                string.Equals(step.type, "numeric_scale", StringComparison.OrdinalIgnoreCase))
+            {
+                return response.NumericValue != 0 ? response.NumericValue : ResolveNumericFallback(response.Value);
+            }
+
+            return response.Value;
+        }
+
+        private static int ResolveNumericFallback(string value)
+        {
+            return int.TryParse(value, NumberStyles.Integer, CultureInfo.InvariantCulture, out var parsed)
+                ? parsed
+                : 0;
         }
     }
 }

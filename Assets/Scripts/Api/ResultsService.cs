@@ -17,7 +17,7 @@ namespace TfgVrEkman.Api
             var client = ResolveClient();
             if (client == null)
             {
-                onComplete?.Invoke(false, "Error en pujar els resultats: ApiClient no està configurat.");
+                onComplete?.Invoke(false, AppLocalization.T("error.api_client_missing"));
                 yield break;
             }
 
@@ -27,7 +27,7 @@ namespace TfgVrEkman.Api
                 payload,
                 response => result = response);
 
-            onComplete?.Invoke(result != null && result.Success, result != null ? result.ErrorMessage : "Error en pujar els resultats");
+            onComplete?.Invoke(result != null && result.Success, result != null ? result.ErrorMessage : AppLocalization.T("error.results_upload"));
         }
 
         private ApiClient ResolveClient()

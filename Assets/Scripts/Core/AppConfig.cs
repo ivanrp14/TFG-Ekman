@@ -1,4 +1,5 @@
 using UnityEngine;
+using UnityEngine.Serialization;
 
 namespace TfgVrEkman
 {
@@ -21,10 +22,32 @@ namespace TfgVrEkman
         public bool SkipConnectionCheck = false;
         public bool UseVrFlow = true;
         public bool SkipRegistrationPanelInVr = true;
-        public string GeneratedParticipantCodePrefix = "VR";
-        public string QuestionnaireDefinitionPath = "/questionnaires/active";
-        public string QuestionnaireMode = "vr";
-        public string Scenario = "museu";
+        [FormerlySerializedAs("FormDefinitionName")] public string PreExperimentFormName = "pre_experiment_v1";
+        [FormerlySerializedAs("PostScenarioQuestionnaireDefinitionName")] public string PostScenarioFormName = "post_scenario_presence_v1";
+        public bool RunInitialQuestionnaireOncePerSequence = true;
+        [FormerlySerializedAs("FinalQuestionnaireDefinitionName")] public string FinalExperimentFormName = "final_experiment_v1";
+        public string Scenario = "museum";
+
+        [System.Obsolete("Use PreExperimentFormName.")]
+        public string FormDefinitionName
+        {
+            get { return PreExperimentFormName; }
+            set { PreExperimentFormName = value; }
+        }
+
+        [System.Obsolete("Use PostScenarioFormName.")]
+        public string PostScenarioQuestionnaireDefinitionName
+        {
+            get { return PostScenarioFormName; }
+            set { PostScenarioFormName = value; }
+        }
+
+        [System.Obsolete("Use FinalExperimentFormName.")]
+        public string FinalQuestionnaireDefinitionName
+        {
+            get { return FinalExperimentFormName; }
+            set { FinalExperimentFormName = value; }
+        }
 
         [Header("Timings")]
         [Min(0f)] public float QuestionnaireDwellSeconds = 0.6f;

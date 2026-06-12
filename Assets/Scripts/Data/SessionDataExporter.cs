@@ -19,7 +19,7 @@ namespace TfgVrEkman
 
         private static string Export(bool includeAllLocalFiles)
         {
-            var participantCode = ExperimentSequenceProgress.GetOrCreateParticipantCode();
+            var participantCode = ExperimentSequenceProgress.PeekParticipantCode();
             var progress = ExperimentSequenceProgress.GetAllProgress();
             var export = new SessionDataExport
             {

@@ -20,6 +20,7 @@ namespace TfgVrEkman
     public class ParticipantRequest
     {
         public string codi;
+        [NonSerialized]
         public int edat;
         public string genere;
         public string origen;
@@ -83,8 +84,7 @@ namespace TfgVrEkman
     [Serializable]
     public class QuestionnaireRequest
     {
-        public string questionnaire_id = string.Empty;
-        public string questionnaire_version = string.Empty;
+        public QuestionnaireFormMetadata _form;
         public string comentari = string.Empty;
         public List<QuestionnaireAnswer> answers = new List<QuestionnaireAnswer>();
     }
@@ -95,32 +95,55 @@ namespace TfgVrEkman
         public string question_id;
         public string key;
         public string field;
-        public string value;
+        public string type;
+        public object value;
+        public string label;
         public int numeric_value;
+        public int response_time_ms;
         public int temps_reaccio_ms;
         public int ordre;
     }
 
     [Serializable]
+    public class QuestionnaireFormMetadata
+    {
+        public string definition_id;
+        public string name;
+        public string title;
+        public string version;
+        public string lang;
+    }
+
+    [Serializable]
     public class QuestionnaireDefinitionResponse
     {
-        public string questionnaire_id;
+        public string definition_id;
+        public string name;
         public string id;
         public string title;
         public string titol;
         public string version;
+        public string lang;
+        public string description;
+        public string moment;
+        public QuestionnaireDefinitionField[] fields;
         public QuestionnaireDefinitionQuestion[] questions;
         public QuestionnaireDefinitionQuestion[] preguntes;
         public QuestionnaireDefinitionQuestion[] items;
 
-        public string QuestionnaireId
+        public string DefinitionId
         {
-            get { return !string.IsNullOrEmpty(questionnaire_id) ? questionnaire_id : id; }
+            get { return !string.IsNullOrEmpty(definition_id) ? definition_id : id; }
         }
 
         public string DisplayTitle
         {
             get { return !string.IsNullOrEmpty(title) ? title : titol; }
+        }
+
+        public QuestionnaireDefinitionField[] ResolvedFields
+        {
+            get { return fields ?? Array.Empty<QuestionnaireDefinitionField>(); }
         }
 
         public QuestionnaireDefinitionQuestion[] ResolvedQuestions
@@ -140,6 +163,45 @@ namespace TfgVrEkman
                 return items ?? Array.Empty<QuestionnaireDefinitionQuestion>();
             }
         }
+    }
+
+    [Serializable]
+    public class QuestionnaireDefinitionField
+    {
+        public string field;
+        public string label;
+        public string type;
+        public int ordre;
+        public bool required;
+        public QuestionnaireDefinitionOption[] options;
+        public QuestionnaireDefinitionFieldConfig config;
+
+        public string DisplayLabel
+        {
+            get { return !string.IsNullOrEmpty(label) ? label : field; }
+        }
+
+        public QuestionnaireDefinitionOption[] ResolvedOptions
+        {
+            get { return options ?? Array.Empty<QuestionnaireDefinitionOption>(); }
+        }
+    }
+
+    [Serializable]
+    public class QuestionnaireDefinitionFieldConfig
+    {
+        public float min;
+        public float max;
+        public string min_label;
+        public string max_label;
+        public QuestionnaireDefinitionVisibleIf visible_if;
+    }
+
+    [Serializable]
+    public class QuestionnaireDefinitionVisibleIf
+    {
+        public string field;
+        public bool equals;
     }
 
     [Serializable]
@@ -310,6 +372,141 @@ namespace TfgVrEkman
     }
 
     [Serializable]
+    public sealed class ScenarioOrderByCodeResponse
+    {
+        public string id;
+        public string participant_id;
+        public string codi;
+        public string header;
+        public string[] order;
+
+        public string ParticipantId
+        {
+            get { return !string.IsNullOrEmpty(participant_id) ? participant_id : id ?? string.Empty; }
+        }
+
+        public string[] ResolvedOrder
+        {
+            get
+            {
+                if (order != null && order.Length > 0)
+                {
+                    var resolvedOrder = ResolveOrderFromValues(order);
+                    if (resolvedOrder.Length > 0)
+                    {
+                        return resolvedOrder;
+                    }
+                }
+
+                return ResolveOrderFromHeader(header);
+            }
+        }
+
+        public void Normalize(string requestedCode)
+        {
+            if (string.IsNullOrWhiteSpace(codi))
+            {
+                codi = requestedCode;
+            }
+
+            var resolvedOrder = ResolvedOrder;
+            if (resolvedOrder.Length > 0)
+            {
+                order = resolvedOrder;
+            }
+        }
+
+        private static string[] ResolveOrderFromHeader(string value)
+        {
+            if (string.IsNullOrWhiteSpace(value))
+            {
+                return Array.Empty<string>();
+            }
+
+            var normalized = value.Trim();
+            if (normalized.Length != 3)
+            {
+                return Array.Empty<string>();
+            }
+
+            var result = new List<string>();
+            for (var i = 0; i < normalized.Length; i++)
+            {
+                var scenario = ResolveScenario(normalized[i]);
+                if (string.IsNullOrEmpty(scenario) || result.Contains(scenario))
+                {
+                    return Array.Empty<string>();
+                }
+
+                result.Add(scenario);
+            }
+
+            return result.Count == 3 ? result.ToArray() : Array.Empty<string>();
+        }
+
+        private static string[] ResolveOrderFromValues(string[] values)
+        {
+            if (values == null || values.Length == 0)
+            {
+                return Array.Empty<string>();
+            }
+
+            var result = new List<string>();
+            for (var i = 0; i < values.Length; i++)
+            {
+                var scenario = ResolveScenarioName(values[i]);
+                if (string.IsNullOrEmpty(scenario) || result.Contains(scenario))
+                {
+                    return Array.Empty<string>();
+                }
+
+                result.Add(scenario);
+            }
+
+            return result.Count == 3 ? result.ToArray() : Array.Empty<string>();
+        }
+
+        private static string ResolveScenario(char headerDigit)
+        {
+            switch (headerDigit)
+            {
+                case '1':
+                    return "museum";
+                case '2':
+                    return "tension";
+                case '3':
+                    return "relaxed";
+                default:
+                    return string.Empty;
+            }
+        }
+
+        private static string ResolveScenarioName(string value)
+        {
+            if (string.IsNullOrWhiteSpace(value))
+            {
+                return string.Empty;
+            }
+
+            switch (value.Trim().ToLowerInvariant())
+            {
+                case "museu":
+                case "museum":
+                    return "museum";
+                case "tensio":
+                case "tensi\u00f3":
+                case "tension":
+                    return "tension";
+                case "relaxat":
+                case "relaxed":
+                    return "relaxed";
+                default:
+                    return string.Empty;
+            }
+        }
+    }
+
+    [Serializable]
     public sealed class SessionRuntimeState
     {
         public string participant_id;
@@ -323,6 +520,7 @@ namespace TfgVrEkman
     public sealed class QuestionnaireBackup
     {
         public string session_id;
+        public string kind;
         public QuestionnaireRequest questionnaire;
         public long saved_at_unix;
     }

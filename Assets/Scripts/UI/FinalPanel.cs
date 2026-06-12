@@ -12,6 +12,7 @@ namespace TfgVrEkman.UI
         [SerializeField] private TMP_Text participantIdLabel;
         [SerializeField] private TMP_Text sessionIdLabel;
         [SerializeField] private TMP_Text clipboardStatusLabel;
+        [SerializeField] private TMP_Text actionButtonLabel;
 
         private bool _retryRequested;
         private bool _newSessionRequested;
@@ -34,7 +35,7 @@ namespace TfgVrEkman.UI
 
         public void ShowConnectionError(string message)
         {
-            Title = "Error de connexió";
+            Title = AppLocalization.T("final.connection_error");
             Message = message;
             ParticipantCode = string.Empty;
             ParticipantId = string.Empty;
@@ -42,6 +43,7 @@ namespace TfgVrEkman.UI
             _retryRequested = false;
             _newSessionRequested = false;
             RefreshLabels();
+            SetActionButtonText(AppLocalization.T("ui.button.finish"));
             SetVisible(true);
         }
 
@@ -55,6 +57,7 @@ namespace TfgVrEkman.UI
             _retryRequested = false;
             _newSessionRequested = false;
             RefreshLabels();
+            SetActionButtonText(AppLocalization.T("ui.button.finish"));
             SetVisible(true);
         }
 
@@ -71,16 +74,63 @@ namespace TfgVrEkman.UI
             string participantId,
             string sessionId)
         {
-            Title = "Sessió completada";
+            Title = AppLocalization.T("final.completed");
             ParticipantCode = participantCode ?? string.Empty;
             ParticipantId = participantId ?? string.Empty;
             SessionId = sessionId ?? string.Empty;
-            Message = correctCount + "/" + totalCount + " imatges identificades" +
-                      (uploadPending ? ". Pujada local pendent." : ".") +
-                      (!string.IsNullOrEmpty(ParticipantCode) ? " Codi del participant: " + ParticipantCode + "." : string.Empty);
+            Message = AppLocalization.F(
+                "final.summary",
+                correctCount,
+                totalCount,
+                uploadPending ? AppLocalization.T("final.upload_pending") : AppLocalization.T("final.done"),
+                !string.IsNullOrEmpty(ParticipantCode) ? AppLocalization.F("final.participant_suffix", ParticipantCode) : string.Empty);
             _retryRequested = false;
             _newSessionRequested = false;
             RefreshLabels();
+            SetVisible(true);
+        }
+
+        public void ShowSequenceTransition(string nextSceneName)
+        {
+            Title = AppLocalization.T("sequence.next_scenario.title");
+            Message = string.IsNullOrWhiteSpace(nextSceneName)
+                ? AppLocalization.T("sequence.next_scenario.message_generic")
+                : AppLocalization.F("sequence.next_scenario.message", nextSceneName);
+            ParticipantCode = string.Empty;
+            ParticipantId = string.Empty;
+            SessionId = string.Empty;
+            _retryRequested = false;
+            _newSessionRequested = false;
+            RefreshLabels();
+            SetActionButtonText(AppLocalization.T("sequence.next_scenario.button"));
+            SetVisible(true);
+        }
+
+        public void ShowFinalQuestionnaireTransition()
+        {
+            Title = AppLocalization.T("sequence.final_form.title");
+            Message = AppLocalization.T("sequence.final_form.message");
+            ParticipantCode = string.Empty;
+            ParticipantId = string.Empty;
+            SessionId = string.Empty;
+            _retryRequested = false;
+            _newSessionRequested = false;
+            RefreshLabels();
+            SetActionButtonText(AppLocalization.T("sequence.final_form.button"));
+            SetVisible(true);
+        }
+
+        public void ShowCompletionMessage(string title, string message)
+        {
+            Title = title;
+            Message = message;
+            ParticipantCode = string.Empty;
+            ParticipantId = string.Empty;
+            SessionId = string.Empty;
+            _retryRequested = false;
+            _newSessionRequested = false;
+            RefreshLabels();
+            SetActionButtonText(AppLocalization.T("ui.button.finish"));
             SetVisible(true);
         }
 
@@ -103,17 +153,17 @@ namespace TfgVrEkman.UI
 
         public void CopyParticipantCodeToClipboard()
         {
-            CopyToClipboard(ParticipantCode, "codi del participant");
+            CopyToClipboard(ParticipantCode, AppLocalization.T("clipboard.participant_code"));
         }
 
         public void CopyParticipantIdToClipboard()
         {
-            CopyToClipboard(ParticipantId, "id del participant");
+            CopyToClipboard(ParticipantId, AppLocalization.T("clipboard.participant_id"));
         }
 
         public void CopySessionIdToClipboard()
         {
-            CopyToClipboard(SessionId, "id de la sessió");
+            CopyToClipboard(SessionId, AppLocalization.T("clipboard.session_id"));
         }
 
         public void ConsumeRetry()
@@ -165,7 +215,7 @@ namespace TfgVrEkman.UI
         {
             if (string.IsNullOrEmpty(value))
             {
-                Debug.LogWarning("[FinalPanel] No hi ha res per copiar per a " + label + ".");
+                Debug.LogWarning("[FinalPanel] " + AppLocalization.F("clipboard.empty", label));
                 return;
             }
 
@@ -173,15 +223,15 @@ namespace TfgVrEkman.UI
 
             if (clipboardStatusLabel != null)
             {
-                clipboardStatusLabel.text = "Copiat";
+                clipboardStatusLabel.text = AppLocalization.T("clipboard.copied");
             }
 
-            Debug.Log("[FinalPanel] Copiat " + label + ": " + value);
+            Debug.Log("[FinalPanel] " + AppLocalization.T("clipboard.copied") + " " + label + ": " + value);
         }
 
         private void ResolveLabels()
         {
-            if (titleLabel != null && messageLabel != null)
+            if (titleLabel != null && messageLabel != null && actionButtonLabel != null)
             {
                 return;
             }
@@ -205,7 +255,23 @@ namespace TfgVrEkman.UI
                 if (messageLabel == null && (name.Contains("subtitle") || name.Contains("message")))
                 {
                     messageLabel = label;
+                    continue;
                 }
+
+                if (actionButtonLabel == null &&
+                    (name.Contains("button") || name.Contains("finish") || name.Contains("continue")))
+                {
+                    actionButtonLabel = label;
+                }
+            }
+        }
+
+        private void SetActionButtonText(string text)
+        {
+            ResolveLabels();
+            if (actionButtonLabel != null)
+            {
+                actionButtonLabel.text = text ?? string.Empty;
             }
         }
 

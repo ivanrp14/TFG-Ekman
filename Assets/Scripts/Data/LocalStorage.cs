@@ -45,13 +45,22 @@ namespace TfgVrEkman
 
         public static void SaveQuestionnaire(string sessionId, QuestionnaireRequest questionnaire)
         {
+            SaveQuestionnaire(sessionId, questionnaire, string.Empty);
+        }
+
+        public static void SaveQuestionnaire(string sessionId, QuestionnaireRequest questionnaire, string kind)
+        {
             if (!string.IsNullOrEmpty(sessionId) && questionnaire != null)
             {
+                var normalizedKind = SanitizeFileName(kind);
+                var suffix = !string.IsNullOrWhiteSpace(kind) ? "_" + normalizedKind : string.Empty;
+
                 WriteJson(
-                    "questionnaire_" + SanitizeFileName(sessionId) + ".json",
+                    "questionnaire_" + SanitizeFileName(sessionId) + suffix + ".json",
                     new QuestionnaireBackup
                     {
                         session_id = sessionId,
+                        kind = kind ?? string.Empty,
                         questionnaire = questionnaire,
                         saved_at_unix = DateTimeOffset.UtcNow.ToUnixTimeSeconds()
                     });

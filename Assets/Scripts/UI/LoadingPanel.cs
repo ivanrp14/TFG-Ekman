@@ -7,7 +7,6 @@ namespace TfgVrEkman.UI
     {
         [SerializeField] private GameObject root;
         [SerializeField] private TMP_Text messageLabel;
-        [SerializeField] private string defaultMessage = "Carregant...";
         [SerializeField] private bool hideOnAwake = true;
 
         private bool _showRequested;
@@ -27,7 +26,7 @@ namespace TfgVrEkman.UI
 
             if (messageLabel != null)
             {
-                messageLabel.text = string.IsNullOrWhiteSpace(message) ? defaultMessage : message;
+                messageLabel.text = string.IsNullOrWhiteSpace(message) ? AppLocalization.T("loading.default") : message;
             }
 
             SetVisible(true);

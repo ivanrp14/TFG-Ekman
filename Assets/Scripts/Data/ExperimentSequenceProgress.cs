@@ -12,23 +12,32 @@ namespace TfgVrEkman
         private const string ActiveKey = Prefix + "Active";
         private const string ParticipantCodeKey = Prefix + "ParticipantCode";
         private const string ParticipantIdKey = Prefix + "ParticipantId";
+        private const string ScenarioHeaderKey = Prefix + "ScenarioHeader";
+        private const string ScenarioOrderKey = Prefix + "ScenarioOrder";
         private const string StartedAtKey = Prefix + "StartedAtUnix";
         private const string LastExportPathKey = Prefix + "LastExportPath";
         private const string QuestionnaireCompletedKey = Prefix + "QuestionnaireCompleted";
         private const string QuestionnaireSessionIdKey = Prefix + "QuestionnaireSessionId";
         private const string QuestionnaireCompletedAtKey = Prefix + "QuestionnaireCompletedAtUnix";
+        private const string FinalQuestionnairePendingKey = Prefix + "FinalQuestionnairePending";
+        private const string FinalQuestionnaireSessionIdKey = Prefix + "FinalQuestionnaireSessionId";
 
-        private static readonly SequenceSceneInfo[] OrderedScenes =
+        private static readonly SequenceSceneInfo UiScene = new SequenceSceneInfo("ui", "UIScene", "UI", "ui");
+        private static readonly SequenceSceneInfo MuseumScene = new SequenceSceneInfo("museum", "MuseumScene", "Museum", "museum");
+        private static readonly SequenceSceneInfo TensionScene = new SequenceSceneInfo("tension", "DangerScene", "Tension", "tension");
+        private static readonly SequenceSceneInfo RelaxedScene = new SequenceSceneInfo("relaxed", "ForestScene", "Relaxed", "relaxed");
+
+        private static readonly SequenceSceneInfo[] AllScenes =
         {
-            new SequenceSceneInfo("ui", "UIScene", "UI", "ui"),
-            new SequenceSceneInfo("museum", "MuseumScene", "Museu", "museu"),
-            new SequenceSceneInfo("forest", "ForestScene", "Relaxat", "relaxat"),
-            new SequenceSceneInfo("danger", "DangerScene", "Tensio", "tensio")
+            UiScene,
+            MuseumScene,
+            TensionScene,
+            RelaxedScene
         };
 
         public static int SceneCount
         {
-            get { return OrderedScenes.Length; }
+            get { return GetOrderedScenes().Length; }
         }
 
         public static bool IsSequenceActive
@@ -40,15 +49,30 @@ namespace TfgVrEkman
         {
             get
             {
-                for (var i = 0; i < OrderedScenes.Length; i++)
+                var orderedScenes = GetOrderedScenes();
+                for (var i = 0; i < orderedScenes.Length; i++)
                 {
-                    if (!IsCompleted(OrderedScenes[i].SceneName))
+                    if (!IsCompleted(orderedScenes[i].SceneName))
                     {
                         return false;
                     }
                 }
 
                 return true;
+            }
+        }
+
+        public static string ScenarioOrderHeader
+        {
+            get { return PlayerPrefs.GetString(ScenarioHeaderKey, string.Empty); }
+        }
+
+        public static bool HasResolvedParticipant
+        {
+            get
+            {
+                return !string.IsNullOrWhiteSpace(PeekParticipantCode()) &&
+                       !string.IsNullOrWhiteSpace(ParticipantId);
             }
         }
 
@@ -67,9 +91,9 @@ namespace TfgVrEkman
                     return participantId;
                 }
 
-                for (var i = 0; i < OrderedScenes.Length; i++)
+                for (var i = 0; i < AllScenes.Length; i++)
                 {
-                    participantId = PlayerPrefs.GetString(SceneKey(OrderedScenes[i], "ParticipantId"), string.Empty);
+                    participantId = PlayerPrefs.GetString(SceneKey(AllScenes[i], "ParticipantId"), string.Empty);
                     if (!string.IsNullOrEmpty(participantId))
                     {
                         PlayerPrefs.SetString(ParticipantIdKey, participantId);
@@ -87,22 +111,34 @@ namespace TfgVrEkman
             get
             {
                 return PlayerPrefs.GetInt(QuestionnaireCompletedKey, 0) == 1 ||
-                       IsCompleted(OrderedScenes[0].SceneName);
+                       IsCompleted(UiScene.SceneName);
             }
+        }
+
+        public static bool IsFinalQuestionnairePending
+        {
+            get { return PlayerPrefs.GetInt(FinalQuestionnairePendingKey, 0) == 1; }
+        }
+
+        public static string FinalQuestionnaireSessionId
+        {
+            get { return PlayerPrefs.GetString(FinalQuestionnaireSessionIdKey, string.Empty); }
         }
 
         public static SequenceSceneInfo GetScene(int index)
         {
-            return index >= 0 && index < OrderedScenes.Length ? OrderedScenes[index] : null;
+            var orderedScenes = GetOrderedScenes();
+            return index >= 0 && index < orderedScenes.Length ? orderedScenes[index] : null;
         }
 
         public static SequenceSceneInfo GetNextScene()
         {
-            for (var i = 0; i < OrderedScenes.Length; i++)
+            var orderedScenes = GetOrderedScenes();
+            for (var i = 0; i < orderedScenes.Length; i++)
             {
-                if (!IsCompleted(OrderedScenes[i].SceneName))
+                if (!IsCompleted(orderedScenes[i].SceneName))
                 {
-                    return OrderedScenes[i];
+                    return orderedScenes[i];
                 }
             }
 
@@ -119,11 +155,6 @@ namespace TfgVrEkman
             PlayerPrefs.SetInt(ActiveKey, 1);
             PlayerPrefs.SetString(StartedAtKey, GetStartedAtUnix().ToString());
 
-            if (string.IsNullOrEmpty(PlayerPrefs.GetString(ParticipantCodeKey, string.Empty)))
-            {
-                PlayerPrefs.SetString(ParticipantCodeKey, BuildParticipantCode());
-            }
-
             PlayerPrefs.Save();
         }
 
@@ -132,32 +163,80 @@ namespace TfgVrEkman
             PlayerPrefs.DeleteKey(ActiveKey);
             PlayerPrefs.DeleteKey(ParticipantCodeKey);
             PlayerPrefs.DeleteKey(ParticipantIdKey);
+            PlayerPrefs.DeleteKey(ScenarioHeaderKey);
+            PlayerPrefs.DeleteKey(ScenarioOrderKey);
             PlayerPrefs.DeleteKey(StartedAtKey);
             PlayerPrefs.DeleteKey(LastExportPathKey);
             PlayerPrefs.DeleteKey(QuestionnaireCompletedKey);
             PlayerPrefs.DeleteKey(QuestionnaireSessionIdKey);
             PlayerPrefs.DeleteKey(QuestionnaireCompletedAtKey);
+            PlayerPrefs.DeleteKey(FinalQuestionnairePendingKey);
+            PlayerPrefs.DeleteKey(FinalQuestionnaireSessionIdKey);
 
-            for (var i = 0; i < OrderedScenes.Length; i++)
+            for (var i = 0; i < AllScenes.Length; i++)
             {
-                DeleteSceneKeys(OrderedScenes[i]);
+                DeleteSceneKeys(AllScenes[i]);
             }
 
             PlayerPrefs.Save();
         }
 
-        public static string GetOrCreateParticipantCode()
+        public static string PeekParticipantCode()
         {
-            var participantCode = PlayerPrefs.GetString(ParticipantCodeKey, string.Empty);
-            if (!string.IsNullOrEmpty(participantCode))
+            return PlayerPrefs.GetString(ParticipantCodeKey, string.Empty);
+        }
+
+        public static void SetScenarioOrderHeader(string header)
+        {
+            var normalizedHeader = NormalizeHeader(header);
+            if (string.IsNullOrEmpty(normalizedHeader))
             {
-                return participantCode;
+                return;
             }
 
-            participantCode = BuildParticipantCode();
-            PlayerPrefs.SetString(ParticipantCodeKey, participantCode);
+            PlayerPrefs.SetString(ScenarioHeaderKey, normalizedHeader);
             PlayerPrefs.Save();
-            return participantCode;
+        }
+
+        public static void StoreResolvedParticipant(string participantCode, string participantId, string header, string[] order)
+        {
+            var normalizedParticipantCode = string.IsNullOrWhiteSpace(participantCode) ? string.Empty : participantCode.Trim();
+            var existingParticipantCode = PeekParticipantCode();
+            if (!string.IsNullOrEmpty(existingParticipantCode) &&
+                !string.Equals(existingParticipantCode, normalizedParticipantCode, StringComparison.Ordinal))
+            {
+                ClearRunProgress();
+            }
+
+            if (!string.IsNullOrWhiteSpace(participantCode))
+            {
+                PlayerPrefs.SetString(ParticipantCodeKey, normalizedParticipantCode);
+            }
+
+            if (!string.IsNullOrWhiteSpace(participantId))
+            {
+                PlayerPrefs.SetString(ParticipantIdKey, participantId.Trim());
+            }
+
+            var normalizedHeader = NormalizeHeader(header);
+            if (!string.IsNullOrEmpty(normalizedHeader))
+            {
+                PlayerPrefs.SetString(ScenarioHeaderKey, normalizedHeader);
+            }
+
+            var serializedOrder = SerializeScenarioOrder(order);
+            if (!string.IsNullOrEmpty(serializedOrder))
+            {
+                PlayerPrefs.SetString(ScenarioOrderKey, serializedOrder);
+            }
+            else
+            {
+                PlayerPrefs.DeleteKey(ScenarioOrderKey);
+            }
+
+            PlayerPrefs.SetInt(ActiveKey, 1);
+            PlayerPrefs.SetString(StartedAtKey, GetStartedAtUnix().ToString());
+            PlayerPrefs.Save();
         }
 
         public static void StoreParticipant(string participantCode, string participantId)
@@ -190,6 +269,41 @@ namespace TfgVrEkman
             }
 
             PlayerPrefs.Save();
+        }
+
+        public static void MarkFinalQuestionnairePending(string sessionId)
+        {
+            PlayerPrefs.SetInt(FinalQuestionnairePendingKey, 1);
+            PlayerPrefs.SetString(FinalQuestionnaireSessionIdKey, string.IsNullOrEmpty(sessionId) ? GetLastCompletedSessionId() : sessionId);
+            PlayerPrefs.Save();
+        }
+
+        public static void MarkFinalQuestionnaireCompleted()
+        {
+            PlayerPrefs.DeleteKey(FinalQuestionnairePendingKey);
+            PlayerPrefs.DeleteKey(FinalQuestionnaireSessionIdKey);
+            PlayerPrefs.Save();
+        }
+
+        public static string GetLastCompletedSessionId()
+        {
+            var orderedScenes = GetOrderedScenes();
+            for (var i = orderedScenes.Length - 1; i >= 0; i--)
+            {
+                var scene = orderedScenes[i];
+                if (!IsCompleted(scene.SceneName))
+                {
+                    continue;
+                }
+
+                var sessionId = PlayerPrefs.GetString(SceneKey(scene, "SessionId"), string.Empty);
+                if (!string.IsNullOrEmpty(sessionId))
+                {
+                    return sessionId;
+                }
+            }
+
+            return string.Empty;
         }
 
         public static bool CanLaunch(string sceneName)
@@ -285,9 +399,10 @@ namespace TfgVrEkman
         public static List<SequenceSceneProgress> GetAllProgress()
         {
             var progress = new List<SequenceSceneProgress>();
-            for (var i = 0; i < OrderedScenes.Length; i++)
+            var orderedScenes = GetOrderedScenes();
+            for (var i = 0; i < orderedScenes.Length; i++)
             {
-                progress.Add(GetProgress(OrderedScenes[i]));
+                progress.Add(GetProgress(orderedScenes[i]));
             }
 
             return progress;
@@ -306,11 +421,11 @@ namespace TfgVrEkman
                 return null;
             }
 
-            for (var i = 0; i < OrderedScenes.Length; i++)
+            for (var i = 0; i < AllScenes.Length; i++)
             {
-                if (string.Equals(OrderedScenes[i].SceneName, sceneName, StringComparison.OrdinalIgnoreCase))
+                if (string.Equals(AllScenes[i].SceneName, sceneName, StringComparison.OrdinalIgnoreCase))
                 {
-                    return OrderedScenes[i];
+                    return AllScenes[i];
                 }
             }
 
@@ -330,6 +445,21 @@ namespace TfgVrEkman
             PlayerPrefs.DeleteKey(SceneKey(scene, "CompletedAtUnix"));
         }
 
+        private static void ClearRunProgress()
+        {
+            PlayerPrefs.DeleteKey(LastExportPathKey);
+            PlayerPrefs.DeleteKey(QuestionnaireCompletedKey);
+            PlayerPrefs.DeleteKey(QuestionnaireSessionIdKey);
+            PlayerPrefs.DeleteKey(QuestionnaireCompletedAtKey);
+            PlayerPrefs.DeleteKey(FinalQuestionnairePendingKey);
+            PlayerPrefs.DeleteKey(FinalQuestionnaireSessionIdKey);
+
+            for (var i = 0; i < AllScenes.Length; i++)
+            {
+                DeleteSceneKeys(AllScenes[i]);
+            }
+        }
+
         private static string SceneKey(SequenceSceneInfo scene, string suffix)
         {
             return Prefix + scene.Id + "." + suffix;
@@ -346,10 +476,252 @@ namespace TfgVrEkman
             return long.TryParse(value, out var parsed) ? parsed : 0L;
         }
 
-        private static string BuildParticipantCode()
+        public static SequenceSceneInfo[] GetOrderedScenes()
         {
-            return "UNITY-" + DateTime.UtcNow.ToString("yyyyMMddHHmmss");
+            var orderedScenes = new List<SequenceSceneInfo> { UiScene };
+            var storedOrder = DeserializeScenarioOrder(PlayerPrefs.GetString(ScenarioOrderKey, string.Empty));
+
+            if (storedOrder.Length > 0)
+            {
+                for (var i = 0; i < storedOrder.Length; i++)
+                {
+                    var scene = ResolveSceneForScenario(storedOrder[i]);
+                    if (scene != null && !ContainsScene(orderedScenes, scene))
+                    {
+                        orderedScenes.Add(scene);
+                    }
+                }
+
+                AddMissingVrScenes(orderedScenes);
+                return orderedScenes.ToArray();
+            }
+
+            var header = NormalizeHeader(ScenarioOrderHeader);
+
+            if (string.IsNullOrEmpty(header))
+            {
+                AddMissingVrScenes(orderedScenes);
+                return orderedScenes.ToArray();
+            }
+
+            for (var i = 0; i < header.Length; i++)
+            {
+                var scene = ResolveSceneForHeaderDigit(header[i]);
+                if (scene != null && !ContainsScene(orderedScenes, scene))
+                {
+                    orderedScenes.Add(scene);
+                }
+            }
+
+            AddMissingVrScenes(orderedScenes);
+            return orderedScenes.ToArray();
         }
+
+        private static void AddMissingVrScenes(IList<SequenceSceneInfo> orderedScenes)
+        {
+            if (!ContainsScene(orderedScenes, MuseumScene))
+            {
+                orderedScenes.Add(MuseumScene);
+            }
+
+            if (!ContainsScene(orderedScenes, TensionScene))
+            {
+                orderedScenes.Add(TensionScene);
+            }
+
+            if (!ContainsScene(orderedScenes, RelaxedScene))
+            {
+                orderedScenes.Add(RelaxedScene);
+            }
+        }
+
+        private static SequenceSceneInfo ResolveSceneForHeaderDigit(char digit)
+        {
+            switch (digit)
+            {
+                case '1':
+                    return MuseumScene;
+                case '2':
+                    return TensionScene;
+                case '3':
+                    return RelaxedScene;
+                default:
+                    return null;
+            }
+        }
+
+        private static SequenceSceneInfo ResolveSceneForScenario(string scenario)
+        {
+            var normalized = NormalizeScenario(scenario);
+            if (string.Equals(normalized, MuseumScene.Scenario, StringComparison.OrdinalIgnoreCase))
+            {
+                return MuseumScene;
+            }
+
+            if (string.Equals(normalized, TensionScene.Scenario, StringComparison.OrdinalIgnoreCase))
+            {
+                return TensionScene;
+            }
+
+            if (string.Equals(normalized, RelaxedScene.Scenario, StringComparison.OrdinalIgnoreCase))
+            {
+                return RelaxedScene;
+            }
+
+            if (string.Equals(normalized, UiScene.Scenario, StringComparison.OrdinalIgnoreCase))
+            {
+                return UiScene;
+            }
+
+            return null;
+        }
+
+        private static bool ContainsScene(IList<SequenceSceneInfo> scenes, SequenceSceneInfo scene)
+        {
+            if (scenes == null || scene == null)
+            {
+                return false;
+            }
+
+            for (var i = 0; i < scenes.Count; i++)
+            {
+                if (scenes[i] != null && string.Equals(scenes[i].Id, scene.Id, StringComparison.OrdinalIgnoreCase))
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
+        private static string SerializeScenarioOrder(string[] order)
+        {
+            if (order == null || order.Length == 0)
+            {
+                return string.Empty;
+            }
+
+            var normalized = new List<string>();
+            for (var i = 0; i < order.Length; i++)
+            {
+                var scenario = NormalizeScenario(order[i]);
+                if (!string.IsNullOrEmpty(scenario) &&
+                    !string.Equals(scenario, UiScene.Scenario, StringComparison.OrdinalIgnoreCase) &&
+                    !ContainsScenario(normalized, scenario))
+                {
+                    normalized.Add(scenario);
+                }
+            }
+
+            return normalized.Count > 0 ? string.Join("|", normalized) : string.Empty;
+        }
+
+        private static string[] DeserializeScenarioOrder(string serialized)
+        {
+            if (string.IsNullOrWhiteSpace(serialized))
+            {
+                return Array.Empty<string>();
+            }
+
+            var parts = serialized.Split('|');
+            var normalized = new List<string>();
+            for (var i = 0; i < parts.Length; i++)
+            {
+                var scenario = NormalizeScenario(parts[i]);
+                if (!string.IsNullOrEmpty(scenario) && !ContainsScenario(normalized, scenario))
+                {
+                    normalized.Add(scenario);
+                }
+            }
+
+            return normalized.ToArray();
+        }
+
+        private static bool ContainsScenario(IList<string> scenarios, string scenario)
+        {
+            if (scenarios == null || string.IsNullOrEmpty(scenario))
+            {
+                return false;
+            }
+
+            for (var i = 0; i < scenarios.Count; i++)
+            {
+                if (string.Equals(scenarios[i], scenario, StringComparison.OrdinalIgnoreCase))
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
+        private static string NormalizeScenario(string scenario)
+        {
+            if (string.IsNullOrWhiteSpace(scenario))
+            {
+                return string.Empty;
+            }
+
+            var normalized = scenario.Trim().ToLowerInvariant();
+            switch (normalized)
+            {
+                case "museu":
+                    return "museum";
+                case "tensio":
+                case "tensi\u00f3":
+                    return "tension";
+                case "relaxat":
+                    return "relaxed";
+                case "ui":
+                case "museum":
+                case "tension":
+                case "relaxed":
+                    return normalized;
+                default:
+                    return string.Empty;
+            }
+        }
+
+        private static string NormalizeHeader(string header)
+        {
+            if (string.IsNullOrWhiteSpace(header))
+            {
+                return string.Empty;
+            }
+
+            var normalized = header.Trim();
+            if (normalized.Length != 3)
+            {
+                return string.Empty;
+            }
+
+            var seen1 = false;
+            var seen2 = false;
+            var seen3 = false;
+            for (var i = 0; i < normalized.Length; i++)
+            {
+                switch (normalized[i])
+                {
+                    case '1':
+                        if (seen1) return string.Empty;
+                        seen1 = true;
+                        break;
+                    case '2':
+                        if (seen2) return string.Empty;
+                        seen2 = true;
+                        break;
+                    case '3':
+                        if (seen3) return string.Empty;
+                        seen3 = true;
+                        break;
+                    default:
+                        return string.Empty;
+                }
+            }
+
+            return seen1 && seen2 && seen3 ? normalized : string.Empty;
+        }
+
     }
 
     public sealed class SequenceSceneInfo

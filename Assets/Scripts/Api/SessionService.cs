@@ -19,7 +19,7 @@ namespace TfgVrEkman.Api
             var client = ResolveClient();
             if (client == null)
             {
-                onComplete?.Invoke(false, null, "Error en crear la sessió: ApiClient no està configurat.");
+                onComplete?.Invoke(false, null, AppLocalization.T("error.api_client_missing"));
                 yield break;
             }
 
@@ -32,7 +32,7 @@ namespace TfgVrEkman.Api
                 yield break;
             }
 
-            onComplete?.Invoke(false, null, result != null ? result.ErrorMessage : "Error en crear la sessió");
+            onComplete?.Invoke(false, null, result != null ? result.ErrorMessage : AppLocalization.T("error.session"));
         }
 
         public IEnumerator UpdateStatus(string sessionId, string status, string notes, Action<bool, string> onComplete)
@@ -46,7 +46,7 @@ namespace TfgVrEkman.Api
             var client = ResolveClient();
             if (client == null)
             {
-                onComplete?.Invoke(false, "Error en actualitzar l'estat de la sessió: ApiClient no està configurat.");
+                onComplete?.Invoke(false, AppLocalization.T("error.api_client_missing"));
                 yield break;
             }
 
@@ -56,7 +56,7 @@ namespace TfgVrEkman.Api
                 request,
                 response => result = response);
 
-            onComplete?.Invoke(result != null && result.Success, result != null ? result.ErrorMessage : "Error en actualitzar l'estat de la sessió");
+            onComplete?.Invoke(result != null && result.Success, result != null ? result.ErrorMessage : AppLocalization.T("error.session"));
         }
 
         private ApiClient ResolveClient()

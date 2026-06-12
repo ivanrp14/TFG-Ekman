@@ -163,6 +163,9 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: a7d8e4a1fd4541d49b65e589258fce52, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
+  config: {fileID: 11400000, guid: 304cb6ebc6fb01f488d772cb92ddbd3e, type: 2}
+  apiClient: {fileID: 0}
+  scenarioOrderService: {fileID: 0}
 --- !u!1 &200000
 GameObject:
   m_ObjectHideFlags: 0

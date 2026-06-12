@@ -63,6 +63,21 @@ namespace TfgVrEkman.Api
             get { return lastStatusCode; }
         }
 
+        public void Configure(AppConfig newConfig, bool overwriteExisting = false)
+        {
+            if (newConfig == null)
+            {
+                return;
+            }
+
+            if (config != null && !overwriteExisting)
+            {
+                return;
+            }
+
+            config = newConfig;
+        }
+
         protected virtual void Awake()
         {
             if (Instance != null && Instance != this)
@@ -198,7 +213,7 @@ namespace TfgVrEkman.Api
             {
                 Success = false,
                 StatusCode = 0,
-                ErrorMessage = "La petició ha fallat després dels reintents: " + path,
+                ErrorMessage = AppLocalization.F("error.request_retries_failed", path),
                 Path = path
             });
         }
@@ -215,6 +230,7 @@ namespace TfgVrEkman.Api
                     request.timeout = config != null ? config.TimeoutSeconds : 10;
                     request.SetRequestHeader("X-Unity-Token", config != null ? config.UnityToken : string.Empty);
                     request.SetRequestHeader("Accept", "image/*");
+                    request.SetRequestHeader("Accept-Language", AppLocalization.CurrentLanguageCode);
 
                     yield return request.SendWebRequest();
                     var result = BuildResult(request, path);
@@ -240,7 +256,7 @@ namespace TfgVrEkman.Api
             {
                 Success = false,
                 StatusCode = 0,
-                ErrorMessage = "La petició de textura ha fallat després dels reintents: " + path,
+                ErrorMessage = AppLocalization.F("error.texture_retries_failed", path),
                 Path = path
             });
         }
@@ -252,6 +268,7 @@ namespace TfgVrEkman.Api
             request.timeout = config != null ? config.TimeoutSeconds : 10;
             request.SetRequestHeader("Accept", "application/json");
             request.SetRequestHeader("X-Unity-Token", config != null ? config.UnityToken : string.Empty);
+            request.SetRequestHeader("Accept-Language", AppLocalization.CurrentLanguageCode);
 
             if (!string.Equals(method, UnityWebRequest.kHttpVerbGET, StringComparison.OrdinalIgnoreCase))
             {

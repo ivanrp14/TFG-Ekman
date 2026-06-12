@@ -1,4 +1,4 @@
-﻿using System.Collections;
+using System.Collections;
 using System.Collections.Generic;
 using TfgVrEkman.Api;
 using TfgVrEkman.UI;
@@ -19,7 +19,6 @@ namespace TfgVrEkman.Experiment
         public ResultBuffer Buffer; // Referencia antigua de escenas; los resultados actuales los guarda TrialRecorder.
 
         [Header("Panels")]
-        [SerializeField] private bool useVrFlow;
         [SerializeField] private RegisterPanel registerPanel;
         [SerializeField] private BriefingPanel briefingPanel;
         [SerializeField] private QuestionnairePanelUI questionnairePanel;
@@ -31,7 +30,6 @@ namespace TfgVrEkman.Experiment
         [SerializeField, Min(0f)] private float loadingDelaySeconds = 0.2f;
 
         [Header("Services")]
-        [SerializeField] private ParticipantService participantService;
         [SerializeField] private SessionService sessionService;
         [SerializeField] private QuestionnaireService questionnaireService;
         [SerializeField] private ResultsService resultsService;
@@ -46,7 +44,6 @@ namespace TfgVrEkman.Experiment
         private Coroutine _flowRoutine;
         private bool _connected;
         private bool _uploadPending;
-        private int _participantSequence = 1;
         private ParticipantResponse _participant;
         private SessionResponse _session;
         private readonly List<TrialResult> _sessionResults = new List<TrialResult>();
@@ -111,10 +108,20 @@ namespace TfgVrEkman.Experiment
         {
             ResolveDependencies();
 
+            if (ShouldRunPendingFinalQuestionnaireInUi())
+            {
+                yield return RunPendingFinalQuestionnaireInUi();
+                yield break;
+            }
+
             while (true)
             {
                 ResetSessionState();
-                yield return RunBriefingPhase();
+                yield return RunRegistrationPhase();
+                if (_leavingForMenu)
+                {
+                    yield break;
+                }
 
                 if (!_connected)
                 {
@@ -122,11 +129,14 @@ namespace TfgVrEkman.Experiment
                     _connected = true;
                 }
 
-                yield return RunRegistrationPhase();
+                yield return RunBriefingPhase();
                 yield return RunSessionCreationPhase();
-                yield return RunQuestionnairePhase();
+                yield return RunInitialQuestionnairePhase();
                 yield return RunExperimentPhase();
                 yield return RunUploadPhase();
+                yield return RunPostScenarioQuestionnairePhase();
+                yield return RunCloseSessionPhase();
+                yield return RunFinalExperimentQuestionnairePhase();
                 yield return RunFinalPhase();
 
                 if (_leavingForMenu)
@@ -147,11 +157,11 @@ namespace TfgVrEkman.Experiment
                 if (Api == null)
                 {
                     success = false;
-                    error = "ApiClient no està configurat.";
+                    error = AppLocalization.T("error.api_client_missing");
                 }
                 else
                 {
-                    ShowLoading("Connectant...");
+                    ShowLoading(AppLocalization.T("loading.connecting"));
                     yield return Api.HealthCheck((ok, message) =>
                     {
                         success = ok;
@@ -168,7 +178,7 @@ namespace TfgVrEkman.Experiment
                 }
 
                 HideLoading();
-                yield return WaitForRetry("Error de connexió", error);
+                yield return WaitForRetry(AppLocalization.T("error.connection"), error);
             }
         }
 
@@ -180,59 +190,8 @@ namespace TfgVrEkman.Experiment
                 yield break;
             }
 
-            while (true)
-            {
-                var request = BuildDefaultParticipantRequest();
-
-                if (!ShouldSkipRegistrationPanel() && registerPanel != null)
-                {
-                    registerPanel.Show(_participantSequence);
-                    yield return new WaitUntil(() => registerPanel.HasSubmission);
-                    request = registerPanel.ConsumeSubmission();
-                    registerPanel.Hide();
-                }
-
-                var success = false;
-                var error = string.Empty;
-                ParticipantResponse participant = null;
-
-                if (participantService == null)
-                {
-                    error = "ParticipantService no està configurat.";
-                }
-                else
-                {
-                    ShowLoading("Registrant participant...");
-                    yield return participantService.Create(request, (ok, response, message) =>
-                    {
-                        success = ok;
-                        participant = response;
-                        error = message;
-                    });
-                    HideLoading();
-                }
-
-                if (success && participant != null)
-                {
-                    if (string.IsNullOrEmpty(participant.codi))
-                    {
-                        participant.codi = request.codi;
-                    }
-
-                    _participant = participant;
-                    _participantSequence++;
-                    if (ExperimentSequenceProgress.IsSequenceActive)
-                    {
-                        ExperimentSequenceProgress.StoreParticipant(_participant.codi, _participant.ParticipantId);
-                    }
-
-                    LocalStorage.SaveRuntimeState(BuildRuntimeState(SessionPhase.Registration));
-                    yield break;
-                }
-
-                HideLoading();
-                yield return WaitForRetry("Error en registrar el participant", error);
-            }
+            yield return ShowParticipantResolutionError();
+            ReturnToMenu();
         }
 
         private IEnumerator RunBriefingPhase()
@@ -263,11 +222,11 @@ namespace TfgVrEkman.Experiment
 
                 if (sessionService == null)
                 {
-                    error = "SessionService no està configurat.";
+                    error = AppLocalization.T("error.session_service_missing");
                 }
                 else
                 {
-                    ShowLoading("Preparant sessió...");
+                    ShowLoading(AppLocalization.T("loading.session"));
                     yield return sessionService.Create(CurrentParticipantId, GetScenario(), (ok, response, message) =>
                     {
                         success = ok;
@@ -280,7 +239,7 @@ namespace TfgVrEkman.Experiment
                 if (!success || session == null)
                 {
                     HideLoading();
-                    yield return WaitForRetry("Error en crear la sessió", error);
+                    yield return WaitForRetry(AppLocalization.T("error.session"), error);
                     continue;
                 }
 
@@ -293,7 +252,7 @@ namespace TfgVrEkman.Experiment
                 {
                     var preloadOk = false;
                     var preloadError = string.Empty;
-                    ShowLoading("Precarregant imatges...");
+                    ShowLoading(AppLocalization.T("loading.images"));
                     yield return imageService.PreloadAll(_session.OrderedImages, (ok, message) =>
                     {
                         preloadOk = ok;
@@ -305,7 +264,7 @@ namespace TfgVrEkman.Experiment
                     {
                         Debug.LogError("[SessionFlow] Error en precarregar les imatges: " + preloadError);
                         HideLoading();
-                        yield return WaitForRetry("Error en precarregar les imatges", preloadError);
+                        yield return WaitForRetry(AppLocalization.T("error.images"), preloadError);
                         continue;
                     }
                 }
@@ -320,40 +279,116 @@ namespace TfgVrEkman.Experiment
             }
         }
 
-        private IEnumerator RunQuestionnairePhase()
+        private IEnumerator RunInitialQuestionnairePhase()
         {
             SetPhase(SessionPhase.Questionnaire);
-            if (ShouldSkipSequenceQuestionnaire())
+            if (ShouldSkipInitialQuestionnaire())
             {
                 questionnairePanel?.Hide();
                 ExperimentSequenceProgress.MarkQuestionnaireCompleted(string.Empty);
                 yield break;
             }
 
-            QuestionnaireDefinitionResponse definition = null;
-            if (questionnaireService != null)
+            yield return FetchPresentAndSendQuestionnaire(
+                GetPreExperimentQuestionnaireDefinitionName(),
+                "pre_experiment",
+                true);
+        }
+
+        private IEnumerator RunPostScenarioQuestionnairePhase()
+        {
+            var definitionName = GetPostScenarioQuestionnaireDefinitionName();
+            if (string.IsNullOrWhiteSpace(definitionName))
+            {
+                yield break;
+            }
+
+            SetPhase(SessionPhase.Questionnaire);
+            yield return FetchPresentAndSendQuestionnaire(
+                definitionName,
+                "post_scenario",
+                false);
+        }
+
+        private IEnumerator RunFinalExperimentQuestionnairePhase()
+        {
+            var definitionName = GetFinalQuestionnaireDefinitionName();
+            if (string.IsNullOrWhiteSpace(definitionName) || !ShouldRunFinalQuestionnaire())
+            {
+                yield break;
+            }
+
+            SetPhase(SessionPhase.Questionnaire);
+            yield return FetchPresentAndSendQuestionnaire(
+                definitionName,
+                "final_experiment",
+                false);
+        }
+
+        private IEnumerator FetchPresentAndSendQuestionnaire(
+            string definitionName,
+            string backupKind,
+            bool markSequenceQuestionnaireCompleted)
+        {
+            while (true)
             {
                 var definitionOk = false;
                 var definitionError = string.Empty;
+                QuestionnaireDefinitionResponse definition = null;
 
-                ShowLoading("Carregant qüestionari...");
-                yield return questionnaireService.FetchDefinition(GetScenario(), (ok, response, message) =>
+                if (questionnaireService == null)
                 {
-                    definitionOk = ok;
-                    definition = response;
-                    definitionError = message;
-                });
+                    yield return WaitForRetry(AppLocalization.T("error.questionnaire_load"), AppLocalization.T("error.questionnaire_service_missing"));
+                    continue;
+                }
+
+                ShowLoading(AppLocalization.T("loading.questionnaire"));
+                if (!string.IsNullOrWhiteSpace(definitionName))
+                {
+                    yield return questionnaireService.FetchDefinitionByName(definitionName, (ok, response, message) =>
+                    {
+                        definitionOk = ok;
+                        definition = response;
+                        definitionError = message;
+                    });
+                }
+                else
+                {
+                    yield return questionnaireService.FetchDefinition(GetScenario(), (ok, response, message) =>
+                    {
+                        definitionOk = ok;
+                        definition = response;
+                        definitionError = message;
+                    });
+                }
                 HideLoading();
 
-                if (!definitionOk && !string.IsNullOrEmpty(definitionError))
+                if (definitionOk && definition != null)
                 {
-                    Debug.LogWarning("[SessionFlow] Questionnaire definition fallback: " + definitionError);
+                    yield return PresentAndSendQuestionnaire(
+                        definition,
+                        backupKind,
+                        markSequenceQuestionnaireCompleted);
+                    yield break;
                 }
-            }
 
+                HideLoading();
+                yield return WaitForRetry(AppLocalization.T("error.questionnaire_load"), definitionError);
+            }
+        }
+
+        private IEnumerator PresentAndSendQuestionnaire(
+            QuestionnaireDefinitionResponse definition,
+            string backupKind,
+            bool markSequenceQuestionnaireCompleted)
+        {
             QuestionnaireRequest request;
             if (questionnairePanel != null)
             {
+                questionnairePanel.SetRuntimeContext(
+                    CurrentSessionId,
+                    GetFormScenarioId(),
+                    CurrentParticipantCode);
                 questionnairePanel.SetDefinition(definition);
                 questionnairePanel.Show();
                 yield return new WaitUntil(() => questionnairePanel.HasConfirmed);
@@ -365,7 +400,7 @@ namespace TfgVrEkman.Experiment
                 request = new QuestionnaireRequest();
             }
 
-            LocalStorage.SaveQuestionnaire(CurrentSessionId, request);
+            LocalStorage.SaveQuestionnaire(CurrentSessionId, request, backupKind);
 
             while (true)
             {
@@ -378,7 +413,7 @@ namespace TfgVrEkman.Experiment
                 }
                 else
                 {
-                    ShowLoading("Desant qüestionari...");
+                    ShowLoading(AppLocalization.T("loading.save_questionnaire"));
                     yield return questionnaireService.Send(CurrentSessionId, request, (ok, message) =>
                     {
                         success = ok;
@@ -389,7 +424,7 @@ namespace TfgVrEkman.Experiment
 
                 if (success)
                 {
-                    if (ExperimentSequenceProgress.IsSequenceActive)
+                    if (markSequenceQuestionnaireCompleted && ExperimentSequenceProgress.IsSequenceActive)
                     {
                         ExperimentSequenceProgress.MarkQuestionnaireCompleted(CurrentSessionId);
                     }
@@ -399,7 +434,7 @@ namespace TfgVrEkman.Experiment
                 }
 
                 HideLoading();
-                yield return WaitForRetry("Error en desar el qüestionari", error);
+                yield return WaitForRetry(AppLocalization.T("error.questionnaire_save"), error);
             }
         }
 
@@ -523,7 +558,7 @@ namespace TfgVrEkman.Experiment
             {
                 var success = false;
                 var error = string.Empty;
-                ShowLoading("Pujant resultats...", true);
+                ShowLoading(AppLocalization.T("loading.upload"), true);
                 yield return resultsService.UploadBulk(CurrentSessionId, results, (ok, message) =>
                 {
                     success = ok;
@@ -539,9 +574,17 @@ namespace TfgVrEkman.Experiment
                 }
             }
 
+            HideLoading();
+            LocalStorage.SaveRuntimeState(BuildRuntimeState(SessionPhase.Upload));
+        }
+
+        private IEnumerator RunCloseSessionPhase()
+        {
+            SetPhase(SessionPhase.Upload);
+
             if (sessionService != null)
             {
-                ShowLoading("Tancant sessió...", true);
+                ShowLoading(AppLocalization.T("loading.close_session"), true);
                 yield return sessionService.UpdateStatus(
                     CurrentSessionId,
                     "completed",
@@ -567,6 +610,14 @@ namespace TfgVrEkman.Experiment
             var totalCount = _session != null && _session.OrderedImages != null ? _session.OrderedImages.Length : 0;
             var correctCount = trialRecorder != null ? trialRecorder.CorrectResults : CountCorrect(_sessionResults);
 
+            finalPanel?.Hide();
+
+            if (ShouldReturnToSequenceFlow())
+            {
+                yield return RunSequenceSceneTransition(correctCount, totalCount);
+                yield break;
+            }
+
             if (finalPanel != null)
             {
                 finalPanel.ShowSummary(correctCount, totalCount, _uploadPending, CurrentParticipantCode, CurrentParticipantId, CurrentSessionId);
@@ -577,11 +628,6 @@ namespace TfgVrEkman.Experiment
             else
             {
                 yield return null;
-            }
-
-            if (TryReturnToMenuAfterSequenceScene(correctCount, totalCount))
-            {
-                yield break;
             }
 
             LocalStorage.ClearRuntimeState();
@@ -607,6 +653,25 @@ namespace TfgVrEkman.Experiment
             }
         }
 
+        private IEnumerator ShowParticipantResolutionError()
+        {
+            SetPhase(SessionPhase.Error);
+            var title = AppLocalization.T("error.register");
+            var message = AppLocalization.T("error.participant_unresolved");
+            Debug.LogError("[SessionFlow] " + title + ": " + message);
+
+            if (finalPanel != null)
+            {
+                finalPanel.ShowBlockingError(title, message);
+                yield return new WaitForSecondsRealtime(1.5f);
+                finalPanel.Hide();
+            }
+            else
+            {
+                yield return null;
+            }
+        }
+
         private bool TryUseExistingSequenceParticipant()
         {
             if (!ExperimentSequenceProgress.IsSequenceActive)
@@ -615,7 +680,8 @@ namespace TfgVrEkman.Experiment
             }
 
             var participantId = ExperimentSequenceProgress.ParticipantId;
-            if (string.IsNullOrEmpty(participantId))
+            var participantCode = ExperimentSequenceProgress.PeekParticipantCode();
+            if (string.IsNullOrEmpty(participantId) || string.IsNullOrEmpty(participantCode))
             {
                 return false;
             }
@@ -623,46 +689,10 @@ namespace TfgVrEkman.Experiment
             _participant = new ParticipantResponse
             {
                 participant_id = participantId,
-                codi = ExperimentSequenceProgress.GetOrCreateParticipantCode()
+                codi = participantCode
             };
             LocalStorage.SaveRuntimeState(BuildRuntimeState(SessionPhase.Registration));
             return true;
-        }
-
-        private ParticipantRequest BuildDefaultParticipantRequest()
-        {
-            string participantCode;
-            if (ExperimentSequenceProgress.IsSequenceActive)
-            {
-                participantCode = ExperimentSequenceProgress.GetOrCreateParticipantCode();
-            }
-            else if (ShouldUseVrFlow())
-            {
-                participantCode = BuildGeneratedParticipantCode();
-            }
-            else
-            {
-                participantCode = "P" + _participantSequence.ToString("000");
-            }
-
-            return new ParticipantRequest
-            {
-                codi = participantCode,
-                edat = 18,
-                origen = ShouldUseVrFlow() ? "web_pending" : "unknown",
-                exp_vr = ShouldUseVrFlow() ? "web_pending" : "cap",
-                genere = "na",
-                exp_vr_hores = 0
-            };
-        }
-
-        private string BuildGeneratedParticipantCode()
-        {
-            var prefix = config != null && !string.IsNullOrWhiteSpace(config.GeneratedParticipantCodePrefix)
-                ? config.GeneratedParticipantCodePrefix.Trim()
-                : "VR";
-            var timestamp = System.DateTime.UtcNow.ToString("yyyyMMddHHmmss");
-            return prefix + "-" + timestamp + "-" + _participantSequence.ToString("000");
         }
 
         private SessionRuntimeState BuildRuntimeState(SessionPhase phase)
@@ -726,12 +756,7 @@ namespace TfgVrEkman.Experiment
 
             if (loadingPanel == null)
             {
-                loadingPanel = FindFirstObjectByType<LoadingPanel>(FindObjectsInactive.Include);
-            }
-
-            if (participantService == null)
-            {
-                participantService = GetComponent<ParticipantService>();
+                loadingPanel = FindAnyObjectByType<LoadingPanel>(FindObjectsInactive.Include);
             }
 
             if (sessionService == null)
@@ -817,18 +842,19 @@ namespace TfgVrEkman.Experiment
                 return sequenceScenario;
             }
 
-            return config != null && !string.IsNullOrEmpty(config.Scenario) ? config.Scenario : "museu";
+            return config != null && !string.IsNullOrEmpty(config.Scenario) ? config.Scenario : "museum";
         }
 
-        private bool TryReturnToMenuAfterSequenceScene(int correctCount, int totalCount)
+        private bool ShouldReturnToSequenceFlow()
         {
             var activeSceneName = SceneManager.GetActiveScene().name;
-            if (!ExperimentSequenceProgress.IsSequenceActive ||
-                !ExperimentSequenceProgress.IsSequenceScene(activeSceneName))
-            {
-                return false;
-            }
+            return ExperimentSequenceProgress.IsSequenceActive &&
+                   ExperimentSequenceProgress.IsSequenceScene(activeSceneName);
+        }
 
+        private IEnumerator RunSequenceSceneTransition(int correctCount, int totalCount)
+        {
+            var activeSceneName = SceneManager.GetActiveScene().name;
             ExperimentSequenceProgress.MarkSceneCompleted(
                 activeSceneName,
                 CurrentParticipantCode,
@@ -839,7 +865,9 @@ namespace TfgVrEkman.Experiment
                 totalCount,
                 _uploadPending);
 
-            if (ExperimentSequenceProgress.AllScenesCompleted)
+            var nextScene = ExperimentSequenceProgress.GetNextScene();
+            var allScenesCompleted = nextScene == null || ExperimentSequenceProgress.AllScenesCompleted;
+            if (allScenesCompleted)
             {
                 try
                 {
@@ -850,12 +878,39 @@ namespace TfgVrEkman.Experiment
                 {
                     Debug.LogError("[SessionFlow] Error exporting sequence data: " + exception.Message);
                 }
+
+                ExperimentSequenceProgress.MarkFinalQuestionnairePending(CurrentSessionId);
+            }
+
+            if (finalPanel != null)
+            {
+                if (allScenesCompleted)
+                {
+                    finalPanel.ShowFinalQuestionnaireTransition();
+                }
+                else
+                {
+                    finalPanel.ShowSequenceTransition(GetSequenceSceneDisplayName(nextScene));
+                }
+
+                yield return new WaitUntil(() => finalPanel.HasNewSessionRequest);
+                finalPanel.ConsumeNewSession();
+                finalPanel.Hide();
             }
 
             LocalStorage.ClearRuntimeState();
             _leavingForMenu = true;
-            SceneManager.LoadScene(ExperimentSequenceProgress.MenuSceneName);
-            return true;
+            SceneManager.LoadScene(allScenesCompleted ? GetUiSceneName() : nextScene.SceneName);
+        }
+
+        private void ReturnToMenu()
+        {
+            LocalStorage.ClearRuntimeState();
+            _leavingForMenu = true;
+            if (!string.Equals(SceneManager.GetActiveScene().name, ExperimentSequenceProgress.MenuSceneName, System.StringComparison.OrdinalIgnoreCase))
+            {
+                SceneManager.LoadScene(ExperimentSequenceProgress.MenuSceneName);
+            }
         }
 
         private float GetBlackScreenSeconds()
@@ -912,25 +967,147 @@ namespace TfgVrEkman.Experiment
             loadingPanel?.Hide();
         }
 
-        private bool ShouldUseVrFlow()
+        private bool ShouldSkipInitialQuestionnaire()
         {
-            return useVrFlow || (config != null && config.UseVrFlow);
-        }
-
-        private bool ShouldSkipRegistrationPanel()
-        {
-            if (!ShouldUseVrFlow())
+            if (config != null && !config.RunInitialQuestionnaireOncePerSequence)
             {
                 return false;
             }
 
-            return config == null || config.SkipRegistrationPanelInVr;
-        }
-
-        private bool ShouldSkipSequenceQuestionnaire()
-        {
             return ExperimentSequenceProgress.IsSequenceActive &&
                    ExperimentSequenceProgress.IsQuestionnaireCompleted;
+        }
+
+        private string GetPreExperimentQuestionnaireDefinitionName()
+        {
+            return config != null ? config.PreExperimentFormName : "pre_experiment_v1";
+        }
+
+        private string GetPostScenarioQuestionnaireDefinitionName()
+        {
+            return config != null ? config.PostScenarioFormName : "post_scenario_presence_v1";
+        }
+
+        private string GetFinalQuestionnaireDefinitionName()
+        {
+            return config != null ? config.FinalExperimentFormName : "final_experiment_v1";
+        }
+
+        private bool ShouldRunPendingFinalQuestionnaireInUi()
+        {
+            return ExperimentSequenceProgress.IsSequenceActive &&
+                   ExperimentSequenceProgress.IsFinalQuestionnairePending &&
+                   string.Equals(SceneManager.GetActiveScene().name, GetUiSceneName(), System.StringComparison.OrdinalIgnoreCase);
+        }
+
+        private IEnumerator RunPendingFinalQuestionnaireInUi()
+        {
+            ResetSessionState();
+            TryUseExistingSequenceParticipant();
+
+            var sessionId = ExperimentSequenceProgress.FinalQuestionnaireSessionId;
+            if (string.IsNullOrEmpty(sessionId))
+            {
+                sessionId = ExperimentSequenceProgress.GetLastCompletedSessionId();
+            }
+
+            _session = new SessionResponse
+            {
+                session_id = sessionId,
+                scenario = "ui",
+                escenari = "ui"
+            };
+
+            yield return RunFinalExperimentQuestionnairePhase();
+            ExperimentSequenceProgress.MarkFinalQuestionnaireCompleted();
+
+            if (finalPanel != null)
+            {
+                finalPanel.ShowCompletionMessage(AppLocalization.T("ui.final.title"), AppLocalization.T("ui.final.subtitle"));
+                yield return new WaitUntil(() => finalPanel.HasNewSessionRequest);
+                finalPanel.ConsumeNewSession();
+                finalPanel.Hide();
+            }
+
+            LocalStorage.ClearRuntimeState();
+            ReturnToMenu();
+        }
+
+        private static string GetUiSceneName()
+        {
+            var uiScene = ExperimentSequenceProgress.GetScene(0);
+            return uiScene != null && !string.IsNullOrEmpty(uiScene.SceneName) ? uiScene.SceneName : "UIScene";
+        }
+
+        private static string GetSequenceSceneDisplayName(SequenceSceneInfo scene)
+        {
+            if (scene == null)
+            {
+                return string.Empty;
+            }
+
+            if (string.Equals(scene.Scenario, "museum", System.StringComparison.OrdinalIgnoreCase))
+            {
+                return AppLocalization.T("scene.museum");
+            }
+
+            if (string.Equals(scene.Scenario, "tension", System.StringComparison.OrdinalIgnoreCase))
+            {
+                return AppLocalization.T("scene.tension");
+            }
+
+            if (string.Equals(scene.Scenario, "relaxed", System.StringComparison.OrdinalIgnoreCase))
+            {
+                return AppLocalization.T("scene.relaxed");
+            }
+
+            if (string.Equals(scene.Scenario, "ui", System.StringComparison.OrdinalIgnoreCase))
+            {
+                return AppLocalization.T("scene.ui");
+            }
+
+            return scene.DisplayName;
+        }
+
+        private string GetFormScenarioId()
+        {
+            var scenario = GetScenario();
+            if (string.Equals(scenario, "museum", System.StringComparison.OrdinalIgnoreCase) ||
+                string.Equals(scenario, "museu", System.StringComparison.OrdinalIgnoreCase))
+            {
+                return "museum";
+            }
+
+            if (string.Equals(scenario, "relaxed", System.StringComparison.OrdinalIgnoreCase) ||
+                string.Equals(scenario, "relaxat", System.StringComparison.OrdinalIgnoreCase))
+            {
+                return "relaxed";
+            }
+
+            if (string.Equals(scenario, "tension", System.StringComparison.OrdinalIgnoreCase) ||
+                string.Equals(scenario, "tensio", System.StringComparison.OrdinalIgnoreCase))
+            {
+                return "tension";
+            }
+
+            return string.IsNullOrWhiteSpace(scenario) ? "ui" : scenario;
+        }
+
+        private bool ShouldRunFinalQuestionnaire()
+        {
+            if (!ExperimentSequenceProgress.IsSequenceActive)
+            {
+                return true;
+            }
+
+            var activeSceneName = SceneManager.GetActiveScene().name;
+            if (ExperimentSequenceProgress.IsFinalQuestionnairePending &&
+                string.Equals(activeSceneName, GetUiSceneName(), System.StringComparison.OrdinalIgnoreCase))
+            {
+                return true;
+            }
+
+            return !ExperimentSequenceProgress.IsSequenceScene(activeSceneName);
         }
 
         private static int CountCorrect(IList<TrialResult> results)

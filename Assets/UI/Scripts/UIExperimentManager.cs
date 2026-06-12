@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using TfgVrEkman;
 using TfgVrEkman.UI;
 using TMPro;
 using UnityEngine;
@@ -125,10 +126,33 @@ namespace TfgEkman.UI
 
         private void OnEnable()
         {
+            AppLocalization.LanguageChanged -= HandleLanguageChanged;
+            AppLocalization.LanguageChanged += HandleLanguageChanged;
+
             if (!Application.isPlaying)
             {
                 EnsureBuilt();
             }
+        }
+
+        private void OnDisable()
+        {
+            AppLocalization.LanguageChanged -= HandleLanguageChanged;
+        }
+
+        private void HandleLanguageChanged()
+        {
+            if (SceneManager.GetActiveScene().name != UiSceneName)
+            {
+                return;
+            }
+
+            RebindExistingUi();
+            ApplyLocalizedStaticTexts();
+            ApplyReadableTextStyles();
+            ApplyReadableButtonSizing();
+            ApplyReadableLayout();
+            ApplyUiMotion();
         }
 
         private void EnsureBuilt()
@@ -146,6 +170,7 @@ namespace TfgEkman.UI
             }
 
             RebindExistingUi();
+            ApplyLocalizedStaticTexts();
             ApplyReadableTextStyles();
             ApplyReadableButtonSizing();
             ApplyReadableLayout();
@@ -160,6 +185,8 @@ namespace TfgEkman.UI
             ResolveVisualAssets();
             ClearGeneratedUi();
             BuildUI();
+            RebindExistingUi();
+            ApplyLocalizedStaticTexts();
             ShowInstructions();
 
 #if UNITY_EDITOR
@@ -483,11 +510,136 @@ namespace TfgEkman.UI
             selfAssessmentProgress = FindProgressBar(screenSelfAssessment, "ProgressBar") ?? selfAssessmentProgress;
             emotionProgress = FindProgressBar(screenEmotion, "ProgressBar") ?? emotionProgress;
 
-            SetChildText(screenSelfAssessment, "ProgressLabel", "PREGUNTA");
+            SetChildText(screenSelfAssessment, "ProgressLabel", AppLocalization.T("question.progress.default"));
             selfAssessmentProgress?.SetProgress(0f);
 
-            SetChildText(screenEmotion, "ProgressLabel", "IMATGE");
+            SetChildText(screenEmotion, "ProgressLabel", AppLocalization.T("ui.progress.image"));
             emotionProgress?.SetProgress(0f);
+        }
+
+        private void ApplyLocalizedStaticTexts()
+        {
+            ApplyStepperLabels();
+
+            SetChildText(screenInstructions, "Title", AppLocalization.T("ui.instructions.title"));
+            SetChildText(screenInstructions, "Description", AppLocalization.T("ui.instructions.description"));
+            SetChildText(screenInstructions, "CalloutTitle", AppLocalization.T("ui.instructions.callout_title"));
+            SetChildText(screenInstructions, "CalloutBody", AppLocalization.T("ui.instructions.callout_body"));
+            SetButtonText(FindButton(screenInstructions, "Button_Start"), AppLocalization.T("ui.button.start"));
+
+            SetChildText(screenSelfAssessment, "ProgressLabel", AppLocalization.T("question.progress.default"));
+            SetChildText(screenSelfAssessment, "Question", AppLocalization.T("ui.self.question"));
+            SetChildText(screenSelfAssessment, "Subtitle", AppLocalization.T("ui.self.subtitle"));
+            SetButtonText(FindButton(screenSelfAssessment, "Button_Previous"), AppLocalization.T("ui.button.previous"));
+            SetButtonText(FindButton(screenSelfAssessment, "Button_Continue"), AppLocalization.T("ui.button.continue"));
+            ApplyRatingLabels();
+
+            SetChildText(screenEmotion, "ProgressLabel", AppLocalization.T("ui.progress.image"));
+            SetChildText(screenEmotion, "Question", AppLocalization.T("ui.emotion.question"));
+            SetChildText(screenEmotion, "Subtitle", AppLocalization.T("ui.emotion.subtitle"));
+            SetChildText(screenEmotion, "PlaceholderText", AppLocalization.T("ui.face.pending"));
+            SetButtonText(FindButton(screenEmotion, "Button_Previous"), AppLocalization.T("ui.button.previous"));
+            SetButtonText(FindButton(screenEmotion, "Button_ConfirmEmotion"), AppLocalization.T("ui.button.confirm"));
+            ApplyEmotionLabels();
+
+            SetChildText(screenFinal, "Title", AppLocalization.T("ui.final.title"));
+            SetChildText(screenFinal, "Subtitle", AppLocalization.T("ui.final.subtitle"));
+            SetButtonText(FindButton(screenFinal, "Button_Finish"), AppLocalization.T("ui.button.finish"));
+
+            var loading = FindSceneObject("LoadingMessage");
+            var loadingText = loading != null ? loading.GetComponent<TMP_Text>() : null;
+            if (loadingText != null)
+            {
+                loadingText.text = AppLocalization.T("loading.default");
+            }
+        }
+
+        private void ApplyStepperLabels()
+        {
+            if (stepper == null)
+            {
+                return;
+            }
+
+            stepper.SetLabels(ResolveStepperLabels());
+            stepper.SetStep(currentScreenIndex);
+        }
+
+        private static string[] ResolveStepperLabels()
+        {
+            return new[]
+            {
+                AppLocalization.T("ui.step.instructions"),
+                AppLocalization.T("ui.step.self"),
+                AppLocalization.T("ui.step.emotions"),
+                AppLocalization.T("ui.step.final")
+            };
+        }
+
+        private void ApplyRatingLabels()
+        {
+            for (var i = 0; i < ratingButtons.Count; i++)
+            {
+                var option = ratingButtons[i];
+                if (option == null)
+                {
+                    continue;
+                }
+
+                var label = option.GetComponentInChildren<TMP_Text>(true);
+                if (label != null)
+                {
+                    var ratingValue = i + 1;
+                    label.text = $"<size=42>{ratingValue}</size>\n<size=18>{AppLocalization.T("ui.self." + ratingValue)}</size>";
+                }
+            }
+        }
+
+        private void ApplyEmotionLabels()
+        {
+            for (var i = 0; i < emotionButtons.Count; i++)
+            {
+                var option = emotionButtons[i];
+                if (option == null)
+                {
+                    continue;
+                }
+
+                var label = option.GetComponentInChildren<TMP_Text>(true);
+                if (label != null)
+                {
+                    label.text = ResolveEmotionLabel(i);
+                }
+            }
+        }
+
+        private static string ResolveEmotionLabel(int index)
+        {
+            switch (index)
+            {
+                case 0: return AppLocalization.T("ui.emotion.joy");
+                case 1: return AppLocalization.T("ui.emotion.sadness");
+                case 2: return AppLocalization.T("ui.emotion.anger");
+                case 3: return AppLocalization.T("ui.emotion.fear");
+                case 4: return AppLocalization.T("ui.emotion.neutral");
+                case 5: return AppLocalization.T("ui.emotion.disgust");
+                case 6: return AppLocalization.T("ui.emotion.surprise");
+                default: return string.Empty;
+            }
+        }
+
+        private static void SetButtonText(Button button, string value)
+        {
+            if (button == null)
+            {
+                return;
+            }
+
+            var label = button.GetComponentInChildren<TMP_Text>(true);
+            if (label != null)
+            {
+                label.text = value ?? string.Empty;
+            }
         }
 
         private Button FindButton(GameObject root, string name)
@@ -976,7 +1128,7 @@ namespace TfgEkman.UI
 
             StepperUI stepperUi = stepperRoot.gameObject.AddComponent<StepperUI>();
 
-            string[] stepLabels = { "Instruccions", "Autoavaluació", "Emocions", "Final" };
+            string[] stepLabels = ResolveStepperLabels();
             float[] xPositions = { -330f, -110f, 110f, 330f };
             Image[] circles = new Image[4];
             Outline[] outlines = new Outline[4];
@@ -1022,13 +1174,13 @@ namespace TfgEkman.UI
             BindStep(screen, 0);
             BriefingPanel briefingPanel = screen.gameObject.AddComponent<BriefingPanel>();
 
-            TMP_Text title = CreateText("Title", screen, "Instruccions", 48f, Navy, titleFont, TextAlignmentOptions.Left, FontStyles.Normal);
+            TMP_Text title = CreateText("Title", screen, AppLocalization.T("ui.instructions.title"), 48f, Navy, titleFont, TextAlignmentOptions.Left, FontStyles.Normal);
             SetAnchored(title.rectTransform, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(840f, 72f), new Vector2(0f, -28f));
 
             TMP_Text description = CreateText(
                 "Description",
                 screen,
-                "En aquest experiment respondreu una sèrie de preguntes breus sobre com us sentiu i haureu d'identificar emocions en diferents imatges de rostres.",
+                AppLocalization.T("ui.instructions.description"),
                 24f,
                 MainText,
                 bodyFont,
@@ -1047,13 +1199,13 @@ namespace TfgEkman.UI
             TMP_Text infoText = CreateText("InfoText", infoCircle.transform, "i", 20f, White, bodyFont, TextAlignmentOptions.Center, FontStyles.Bold);
             Stretch(infoText.rectTransform);
 
-            TMP_Text calloutTitle = CreateText("CalloutTitle", callout.transform, "Important", 24f, MainText, bodyFont, TextAlignmentOptions.Left, FontStyles.Bold);
+            TMP_Text calloutTitle = CreateText("CalloutTitle", callout.transform, AppLocalization.T("ui.instructions.callout_title"), 24f, MainText, bodyFont, TextAlignmentOptions.Left, FontStyles.Bold);
             SetAnchored(calloutTitle.rectTransform, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(650f, 34f), new Vector2(90f, -28f));
 
             TMP_Text calloutBody = CreateText(
                 "CalloutBody",
                 callout.transform,
-                "• No hi ha respostes correctes o incorrectes.\n• Responeu amb sinceritat.\n• No hi ha límit de temps.\n• Les vostres respostes són confidencials.",
+                AppLocalization.T("ui.instructions.callout_body"),
                 20f,
                 MainText,
                 bodyFont,
@@ -1064,7 +1216,7 @@ namespace TfgEkman.UI
             CreateButton(
                 "Button_Start",
                 screen,
-                "Començar →",
+                AppLocalization.T("ui.button.start"),
                 Navy,
                 White,
                 new Vector2(1f, 0f),
@@ -1084,19 +1236,26 @@ namespace TfgEkman.UI
             screen.gameObject.AddComponent<QuestionnairePanel>();
             QuestionnairePanelUI questionnairePanelUi = screen.gameObject.AddComponent<QuestionnairePanelUI>();
 
-            TMP_Text progressLabel = CreateText("ProgressLabel", screen, "PREGUNTA", 20f, SecondaryText, bodyFont, TextAlignmentOptions.Center, FontStyles.Bold);
+            TMP_Text progressLabel = CreateText("ProgressLabel", screen, AppLocalization.T("question.progress.default"), 20f, SecondaryText, bodyFont, TextAlignmentOptions.Center, FontStyles.Bold);
             SetAnchored(progressLabel.rectTransform, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(260f, 24f), new Vector2(0f, -6f));
 
             selfAssessmentProgress = CreateProgressBar("ProgressBar", screen, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(520f, 8f), new Vector2(0f, -42f), 0f);
 
-            TMP_Text question = CreateText("Question", screen, "Com d'actiu et sents ara mateix?", 42f, Navy, titleFont, TextAlignmentOptions.Center, FontStyles.Normal);
+            TMP_Text question = CreateText("Question", screen, AppLocalization.T("ui.self.question"), 42f, Navy, titleFont, TextAlignmentOptions.Center, FontStyles.Normal);
             SetAnchored(question.rectTransform, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(1120f, 116f), new Vector2(0f, -78f));
 
-            TMP_Text subtitle = CreateText("Subtitle", screen, "Tria l'opció que millor representi com et sents en aquest moment.", 28f, SecondaryText, bodyFont, TextAlignmentOptions.Center, FontStyles.Normal);
+            TMP_Text subtitle = CreateText("Subtitle", screen, AppLocalization.T("ui.self.subtitle"), 28f, SecondaryText, bodyFont, TextAlignmentOptions.Center, FontStyles.Normal);
             SetAnchored(subtitle.rectTransform, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(1040f, 48f), new Vector2(0f, -168f));
             subtitle.gameObject.SetActive(false);
 
-            string[] labels = { "Molt poc actiu", "Poc actiu", "Ni poc ni molt", "Actiu", "Molt actiu" };
+            string[] labels =
+            {
+                AppLocalization.T("ui.self.1"),
+                AppLocalization.T("ui.self.2"),
+                AppLocalization.T("ui.self.3"),
+                AppLocalization.T("ui.self.4"),
+                AppLocalization.T("ui.self.5")
+            };
             float[] xPositions = { -360f, -180f, 0f, 180f, 360f };
 
             RectTransform ratingOptions = CreateRectTransform("RatingOptions", screen);
@@ -1126,7 +1285,7 @@ namespace TfgEkman.UI
             Button previousButton = CreateButton(
                 "Button_Previous",
                 screen,
-                "← Anterior",
+                AppLocalization.T("ui.button.previous"),
                 White,
                 Navy,
                 new Vector2(0f, 0f),
@@ -1140,7 +1299,7 @@ namespace TfgEkman.UI
             continueButton = CreateButton(
                 "Button_Continue",
                 screen,
-                "Continuar →",
+                AppLocalization.T("ui.button.continue"),
                 Navy,
                 White,
                 new Vector2(1f, 0f),
@@ -1160,15 +1319,15 @@ namespace TfgEkman.UI
             BindStep(screen, 2);
             EmotionResponsePanel emotionResponsePanel = screen.gameObject.AddComponent<EmotionResponsePanel>();
 
-            TMP_Text progressLabel = CreateText("ProgressLabel", screen, "IMATGE", 20f, SecondaryText, bodyFont, TextAlignmentOptions.Center, FontStyles.Bold);
+            TMP_Text progressLabel = CreateText("ProgressLabel", screen, AppLocalization.T("ui.progress.image"), 20f, SecondaryText, bodyFont, TextAlignmentOptions.Center, FontStyles.Bold);
             SetAnchored(progressLabel.rectTransform, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(260f, 24f), new Vector2(0f, -6f));
 
             emotionProgress = CreateProgressBar("ProgressBar", screen, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(520f, 8f), new Vector2(0f, -42f), 0f);
 
-            TMP_Text question = CreateText("Question", screen, "Quina emoció expressa aquest rostre?", 40f, Navy, titleFont, TextAlignmentOptions.Left, FontStyles.Normal);
+            TMP_Text question = CreateText("Question", screen, AppLocalization.T("ui.emotion.question"), 40f, Navy, titleFont, TextAlignmentOptions.Left, FontStyles.Normal);
             SetAnchored(question.rectTransform, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(980f, 72f), new Vector2(300f, -80f));
 
-            TMP_Text subtitle = CreateText("Subtitle", screen, "Tria l'opció que millor descrigui el que està sentint la persona.", 22f, SecondaryText, bodyFont, TextAlignmentOptions.Left, FontStyles.Normal);
+            TMP_Text subtitle = CreateText("Subtitle", screen, AppLocalization.T("ui.emotion.subtitle"), 22f, SecondaryText, bodyFont, TextAlignmentOptions.Left, FontStyles.Normal);
             SetAnchored(subtitle.rectTransform, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(960f, 62f), new Vector2(300f, -146f));
 
             Sprite faceSprite = facePlaceholderSprite != null ? facePlaceholderSprite : roundedSprite;
@@ -1180,14 +1339,14 @@ namespace TfgEkman.UI
 
             if (facePlaceholderSprite == null)
             {
-                TMP_Text faceText = CreateText("PlaceholderText", facePlaceholder.transform, "ROSTRE\npendent", 18f, SecondaryText, bodyFont, TextAlignmentOptions.Center, FontStyles.Bold);
+                TMP_Text faceText = CreateText("PlaceholderText", facePlaceholder.transform, AppLocalization.T("ui.face.pending"), 18f, SecondaryText, bodyFont, TextAlignmentOptions.Center, FontStyles.Bold);
                 Stretch(faceText.rectTransform, 14f, 14f, 14f, 14f);
             }
 
             RectTransform emotionOptions = CreateRectTransform("EmotionOptions", screen);
             SetAnchored(emotionOptions, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(820f, 170f), new Vector2(300f, -235f));
 
-            string[] emotions = { "Alegria", "Tristesa", "Enfadament", "Por", "Neutre", "Fàstic", "Sorpresa" };
+            string[] emotions = { "alegria", "tristesa", "ira", "por", "neutre", "fastig", "sorpresa" };
             for (int index = 0; index < emotions.Length; index++)
             {
                 int row = index < 4 ? 0 : 1;
@@ -1198,7 +1357,7 @@ namespace TfgEkman.UI
                 SelectableOptionButton option = CreateOptionButton(
                     $"Emotion_{emotions[index]}",
                     emotionOptions,
-                    emotions[index],
+                    ResolveEmotionLabel(index),
                     emotions[index],
                     0,
                     true,
@@ -1215,7 +1374,7 @@ namespace TfgEkman.UI
             Button previousButton = CreateButton(
                 "Button_Previous",
                 screen,
-                "← Anterior",
+                AppLocalization.T("ui.button.previous"),
                 White,
                 Navy,
                 new Vector2(0f, 0f),
@@ -1229,7 +1388,7 @@ namespace TfgEkman.UI
             confirmEmotionButton = CreateButton(
                 "Button_ConfirmEmotion",
                 screen,
-                "Confirmar resposta ✓",
+                AppLocalization.T("ui.button.confirm"),
                 Navy,
                 White,
                 new Vector2(1f, 0f),
@@ -1251,19 +1410,19 @@ namespace TfgEkman.UI
 
             Image iconCircle = CreateImage("SuccessIcon", screen, SelectedLight, roundedSprite, false);
             SetAnchored(iconCircle.rectTransform, new Vector2(0.5f, 1f), new Vector2(0.5f, 0.5f), new Vector2(96f, 96f), new Vector2(0f, -122f));
-            TMP_Text check = CreateText("Check", iconCircle.transform, "✓", 44f, Navy, bodyFont, TextAlignmentOptions.Center, FontStyles.Bold);
+            TMP_Text check = CreateText("Check", iconCircle.transform, "\u2713", 44f, Navy, bodyFont, TextAlignmentOptions.Center, FontStyles.Bold);
             Stretch(check.rectTransform);
 
-            TMP_Text title = CreateText("Title", screen, "Moltes gràcies\nper participar!", 68f, Navy, titleFont, TextAlignmentOptions.Center, FontStyles.Normal);
+            TMP_Text title = CreateText("Title", screen, AppLocalization.T("ui.final.title"), 68f, Navy, titleFont, TextAlignmentOptions.Center, FontStyles.Normal);
             SetAnchored(title.rectTransform, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(720f, 150f), new Vector2(0f, -205f));
 
-            TMP_Text subtitle = CreateText("Subtitle", screen, "Les teves respostes s'han registrat correctament.", 28f, SecondaryText, bodyFont, TextAlignmentOptions.Center, FontStyles.Normal);
+            TMP_Text subtitle = CreateText("Subtitle", screen, AppLocalization.T("ui.final.subtitle"), 28f, SecondaryText, bodyFont, TextAlignmentOptions.Center, FontStyles.Normal);
             SetAnchored(subtitle.rectTransform, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(720f, 36f), new Vector2(0f, -370f));
 
             CreateButton(
                 "Button_Finish",
                 screen,
-                "Finalitzar →",
+                AppLocalization.T("ui.button.finish"),
                 Navy,
                 White,
                 new Vector2(0.5f, 1f),
@@ -1285,7 +1444,7 @@ namespace TfgEkman.UI
             Image badge = CreateImage("LoadingBadge", overlay.transform, White, roundedSprite, false);
             SetAnchored(badge.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(420f, 120f), Vector2.zero);
 
-            TMP_Text message = CreateText("LoadingMessage", badge.transform, "Carregant...", 34f, Navy, bodyFont, TextAlignmentOptions.Center, FontStyles.Bold);
+            TMP_Text message = CreateText("LoadingMessage", badge.transform, AppLocalization.T("loading.default"), 34f, Navy, bodyFont, TextAlignmentOptions.Center, FontStyles.Bold);
             Stretch(message.rectTransform, 24f, 0f, 24f, 0f);
 
             overlay.gameObject.SetActive(false);

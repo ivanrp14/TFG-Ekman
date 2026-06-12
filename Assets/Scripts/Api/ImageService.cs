@@ -60,7 +60,7 @@ namespace TfgVrEkman.Api
             var client = ResolveClient();
             if (client == null)
             {
-                onComplete?.Invoke(false, "Error en precarregar les imatges: ApiClient no està configurat.");
+                onComplete?.Invoke(false, AppLocalization.T("error.api_client_missing"));
                 yield break;
             }
 
@@ -83,8 +83,8 @@ namespace TfgVrEkman.Api
             }
 
             Debug.LogError("[ImageService] Failed to preload image " + DescribeImage(image) + ": " +
-                           (result != null ? result.ErrorMessage : "Error en precarregar les imatges"));
-            onComplete?.Invoke(false, result != null ? result.ErrorMessage : "Error en precarregar les imatges");
+                           (result != null ? result.ErrorMessage : AppLocalization.T("error.images")));
+            onComplete?.Invoke(false, result != null ? result.ErrorMessage : AppLocalization.T("error.images"));
         }
 
         private static string[] BuildCandidatePaths(ImageData image)

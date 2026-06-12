@@ -1,4 +1,6 @@
 using System;
+using System.Collections.Generic;
+using System.Globalization;
 using TMPro;
 using TfgEkman.UI;
 using TfgVrEkman;
@@ -7,6 +9,10 @@ using UnityEngine;
 using UnityEngine.EventSystems;
 using UnityEngine.Events;
 using UnityEngine.UI;
+
+#if UNITY_EDITOR
+using UnityEditor;
+#endif
 
 public class QuestionnairePanelUI : MonoBehaviour
 {
@@ -22,6 +28,14 @@ public class QuestionnairePanelUI : MonoBehaviour
     [SerializeField] private TMP_Text dynamicQuestionText;
     [SerializeField] private TMP_Text dynamicProgressText;
     [SerializeField] private ProgressBarUI dynamicProgressBar;
+    [SerializeField] private GameObject dynamicInputRoot;
+    [SerializeField] private GameObject dynamicNumberPairRoot;
+    [SerializeField] private TMP_InputField dynamicTextInput;
+    [SerializeField] private TMP_InputField dynamicNumberInputA;
+    [SerializeField] private TMP_InputField dynamicNumberInputB;
+    [SerializeField] private TMP_Text dynamicNumberLabelA;
+    [SerializeField] private TMP_Text dynamicNumberLabelB;
+    [SerializeField] private Button dynamicInputButton;
     [SerializeField] private int dynamicButtonCapacity = 8;
     [SerializeField] private int defaultScaleMin = QuestionnairePanel.MinScaleValue;
     [SerializeField] private int defaultScaleMax = QuestionnairePanel.MaxScaleValue;
@@ -35,6 +49,19 @@ public class QuestionnairePanelUI : MonoBehaviour
     private TimedButtonResponseGroup _boundDynamicResponseGroup;
     private Button[] _dynamicButtons = Array.Empty<Button>();
     private TMP_Text[] _dynamicButtonLabels = Array.Empty<TMP_Text>();
+    private float _inputStepStartedAt;
+    private bool _usingDefaultDynamicSteps = true;
+    private bool _dynamicQuestionnaireActive;
+    private string _runtimeSessionId = string.Empty;
+    private string _runtimeScenarioId = string.Empty;
+    private string _runtimeParticipantCode = string.Empty;
+    private bool _optionalButtonSkipActive;
+    private RectTransform _scaleAnchorLabelsRoot;
+    private TMP_Text _scaleMinAnchorLabel;
+    private TMP_Text _scaleMaxAnchorLabel;
+    private readonly Dictionary<string, object> _answerValuesByField = new Dictionary<string, object>();
+
+    private const string RoundedButtonSpritePath = "Assets/VRTemplateAssets/Sprites/UI/Round Radius 10.png";
 
     private static readonly Color ButtonAccent = new Color32(16, 42, 86, 255);
     private static readonly Color ButtonBorder = new Color32(16, 42, 86, 210);
@@ -85,12 +112,20 @@ public class QuestionnairePanelUI : MonoBehaviour
 
     private void OnEnable()
     {
+        AppLocalization.LanguageChanged -= HandleLanguageChanged;
+        AppLocalization.LanguageChanged += HandleLanguageChanged;
         PushCurrentInputValues();
         RefreshInputState();
     }
 
+    private void OnDisable()
+    {
+        AppLocalization.LanguageChanged -= HandleLanguageChanged;
+    }
+
     private void OnDestroy()
     {
+        AppLocalization.LanguageChanged -= HandleLanguageChanged;
         BindDynamicResponseGroup(null);
         UnbindInputEvents();
     }
@@ -99,6 +134,8 @@ public class QuestionnairePanelUI : MonoBehaviour
     {
         questionnairePanel?.ResetConfirmation();
         questionnairePanel?.ResetAnswers();
+        _answerValuesByField.Clear();
+        _dynamicQuestionnaireActive = true;
         SetVisible(true);
         StartDynamicQuestionnaire();
     }
@@ -106,7 +143,11 @@ public class QuestionnairePanelUI : MonoBehaviour
     public void Hide()
     {
         ResolveActiveDynamicResponseGroup()?.ClearResponse();
+        SetDynamicInputVisible(false);
+        SetScaleAnchorLabelsVisible(false);
         questionnairePanel?.ResetConfirmation();
+        _optionalButtonSkipActive = false;
+        _dynamicQuestionnaireActive = false;
         SetVisible(false);
     }
 
@@ -140,6 +181,9 @@ public class QuestionnairePanelUI : MonoBehaviour
     public void SetDefinition(QuestionnaireDefinitionResponse definition)
     {
         questionnairePanel?.SetQuestionnaireMetadata(definition);
+        _usingDefaultDynamicSteps = definition == null ||
+                                    (definition.ResolvedQuestions.Length == 0 &&
+                                     definition.ResolvedFields.Length == 0);
         _dynamicSteps = QuestionnaireStepBuilder.BuildSteps(definition, defaultScaleMin, defaultScaleMax);
         PrepareDynamicQuestionnaireSurface();
     }
@@ -149,14 +193,38 @@ public class QuestionnairePanelUI : MonoBehaviour
         questionnairePanel?.SetFreeNotes(value);
     }
 
+    public void SetRuntimeContext(string sessionId, string scenarioId, string participantCode = null)
+    {
+        _runtimeSessionId = sessionId ?? string.Empty;
+        _runtimeScenarioId = scenarioId ?? string.Empty;
+        _runtimeParticipantCode = participantCode ?? _runtimeParticipantCode;
+    }
+
     private void EnsureDefaultDynamicSteps()
     {
-        if (_dynamicSteps != null && _dynamicSteps.Length > 0)
+        if (!_usingDefaultDynamicSteps && _dynamicSteps != null && _dynamicSteps.Length > 0)
         {
             return;
         }
 
+        _usingDefaultDynamicSteps = true;
         _dynamicSteps = QuestionnaireStepBuilder.BuildDefaultSteps(defaultScaleMin, defaultScaleMax);
+    }
+
+    private void HandleLanguageChanged()
+    {
+        if (_usingDefaultDynamicSteps)
+        {
+            _dynamicSteps = QuestionnaireStepBuilder.BuildDefaultSteps(defaultScaleMin, defaultScaleMax);
+        }
+
+        if (!_dynamicQuestionnaireActive || !isActiveAndEnabled || !ResolveVisibilityRoot().activeInHierarchy)
+        {
+            return;
+        }
+
+        PrepareDynamicQuestionnaireSurface();
+        PresentDynamicQuestion();
     }
 
     private void StartDynamicQuestionnaire()
@@ -174,6 +242,7 @@ public class QuestionnairePanelUI : MonoBehaviour
         EnsureDynamicQuestionSurface();
         HidePlaceholderQuestionnaireText();
         SetLegacySubmitButtonsVisible(false);
+        EnsureDynamicInputSurface();
         ApplyDynamicTextStyles();
         EnsureDynamicOptionCapacity(ResolveActiveDynamicResponseGroup(), ResolveRequiredButtonCapacity());
         CacheDynamicOptionButtons();
@@ -346,6 +415,159 @@ public class QuestionnairePanelUI : MonoBehaviour
         ResolveDynamicProgressBar();
     }
 
+    private void EnsureDynamicInputSurface()
+    {
+        if (dynamicInputRoot != null &&
+            dynamicNumberPairRoot != null &&
+            dynamicTextInput != null &&
+            dynamicNumberInputA != null &&
+            dynamicNumberInputB != null &&
+            dynamicInputButton != null)
+        {
+            return;
+        }
+
+        var parent = ResolveDynamicParent();
+        dynamicInputRoot = new GameObject("DynamicInputs", typeof(RectTransform), typeof(VerticalLayoutGroup));
+        dynamicInputRoot.transform.SetParent(parent, false);
+
+        var rect = dynamicInputRoot.GetComponent<RectTransform>();
+        rect.anchorMin = new Vector2(0.5f, 1f);
+        rect.anchorMax = new Vector2(0.5f, 1f);
+        rect.pivot = new Vector2(0.5f, 1f);
+        rect.sizeDelta = new Vector2(900f, 260f);
+        rect.anchoredPosition = new Vector2(0f, -230f);
+
+        var layout = dynamicInputRoot.GetComponent<VerticalLayoutGroup>();
+        layout.padding = new RectOffset(20, 20, 10, 10);
+        layout.spacing = 12f;
+        layout.childAlignment = TextAnchor.UpperCenter;
+        layout.childControlWidth = true;
+        layout.childControlHeight = true;
+        layout.childForceExpandWidth = true;
+        layout.childForceExpandHeight = false;
+
+        dynamicTextInput = CreateInputField(dynamicInputRoot.transform, "TextInput", TMP_InputField.ContentType.Standard);
+
+        dynamicNumberPairRoot = new GameObject("NumberPair", typeof(RectTransform), typeof(HorizontalLayoutGroup), typeof(LayoutElement));
+        dynamicNumberPairRoot.transform.SetParent(dynamicInputRoot.transform, false);
+        var pairLayout = dynamicNumberPairRoot.GetComponent<HorizontalLayoutGroup>();
+        pairLayout.spacing = 18f;
+        pairLayout.childAlignment = TextAnchor.MiddleCenter;
+        pairLayout.childControlWidth = true;
+        pairLayout.childForceExpandWidth = true;
+        pairLayout.childControlHeight = true;
+        pairLayout.childForceExpandHeight = false;
+        var pairLayoutElement = dynamicNumberPairRoot.GetComponent<LayoutElement>();
+        pairLayoutElement.preferredHeight = 106f;
+        pairLayoutElement.minHeight = 106f;
+
+        var firstColumn = CreateNumberColumn(dynamicNumberPairRoot.transform, "NumberA", out dynamicNumberLabelA, out dynamicNumberInputA);
+        var secondColumn = CreateNumberColumn(dynamicNumberPairRoot.transform, "NumberB", out dynamicNumberLabelB, out dynamicNumberInputB);
+        firstColumn.name = "NumberA";
+        secondColumn.name = "NumberB";
+
+        dynamicInputButton = CreateInputButton(dynamicInputRoot.transform);
+        dynamicInputButton.onClick.RemoveListener(HandleInputButtonClicked);
+        dynamicInputButton.onClick.AddListener(HandleInputButtonClicked);
+
+        dynamicTextInput.onValueChanged.AddListener(_ => RefreshInputButtonState());
+        dynamicNumberInputA.onValueChanged.AddListener(_ => RefreshInputButtonState());
+        dynamicNumberInputB.onValueChanged.AddListener(_ => RefreshInputButtonState());
+
+        SetDynamicInputVisible(false);
+    }
+
+    private GameObject CreateNumberColumn(Transform parent, string name, out TMP_Text label, out TMP_InputField input)
+    {
+        var column = new GameObject(name, typeof(RectTransform), typeof(VerticalLayoutGroup), typeof(LayoutElement));
+        column.transform.SetParent(parent, false);
+
+        var layout = column.GetComponent<VerticalLayoutGroup>();
+        layout.spacing = 6f;
+        layout.childAlignment = TextAnchor.UpperCenter;
+        layout.childControlWidth = true;
+        layout.childForceExpandWidth = true;
+        layout.childControlHeight = true;
+        layout.childForceExpandHeight = false;
+
+        var layoutElement = column.GetComponent<LayoutElement>();
+        layoutElement.preferredHeight = 106f;
+        layoutElement.minHeight = 106f;
+
+        label = CreateText(column.transform, "Label", 18, TextAlignmentOptions.Center, FontStyles.Bold);
+        label.enableAutoSizing = true;
+        label.fontSizeMin = 14f;
+        label.fontSizeMax = 20f;
+        label.GetComponent<LayoutElement>().preferredHeight = 28f;
+        label.GetComponent<LayoutElement>().minHeight = 28f;
+
+        input = CreateInputField(column.transform, "Input", TMP_InputField.ContentType.DecimalNumber);
+        return column;
+    }
+
+    private TMP_InputField CreateInputField(Transform parent, string name, TMP_InputField.ContentType contentType)
+    {
+        var inputObject = new GameObject(name, typeof(RectTransform), typeof(Image), typeof(TMP_InputField), typeof(LayoutElement));
+        inputObject.transform.SetParent(parent, false);
+
+        var image = inputObject.GetComponent<Image>();
+        image.color = Color.white;
+
+        var outline = inputObject.AddComponent<Outline>();
+        outline.effectColor = ButtonBorder;
+        outline.effectDistance = new Vector2(1.5f, -1.5f);
+
+        var layout = inputObject.GetComponent<LayoutElement>();
+        layout.preferredHeight = 64f;
+        layout.minHeight = 64f;
+
+        var text = CreateText(inputObject.transform, "Text", 24, TextAlignmentOptions.Left, FontStyles.Normal);
+        text.color = new Color32(14, 27, 51, 255);
+        text.enableWordWrapping = false;
+        text.overflowMode = TextOverflowModes.Overflow;
+        ConfigureStretch(text.GetComponent<RectTransform>(), 18f, 8f, 18f, 8f);
+
+        var placeholder = CreateText(inputObject.transform, "Placeholder", 22, TextAlignmentOptions.Left, FontStyles.Italic);
+        placeholder.color = new Color32(98, 111, 132, 180);
+        placeholder.enableWordWrapping = false;
+        ConfigureStretch(placeholder.GetComponent<RectTransform>(), 18f, 8f, 18f, 8f);
+
+        var input = inputObject.GetComponent<TMP_InputField>();
+        input.targetGraphic = image;
+        input.textComponent = text;
+        input.placeholder = placeholder;
+        input.contentType = contentType;
+        input.lineType = TMP_InputField.LineType.SingleLine;
+        input.textViewport = inputObject.GetComponent<RectTransform>();
+
+        return input;
+    }
+
+    private Button CreateInputButton(Transform parent)
+    {
+        var buttonObject = new GameObject("InputNextButton", typeof(RectTransform), typeof(Image), typeof(Button), typeof(LayoutElement));
+        buttonObject.transform.SetParent(parent, false);
+
+        var image = buttonObject.GetComponent<Image>();
+        image.color = ButtonAccent;
+
+        var layout = buttonObject.GetComponent<LayoutElement>();
+        layout.preferredHeight = 58f;
+        layout.minHeight = 58f;
+        layout.preferredWidth = 260f;
+
+        var button = buttonObject.GetComponent<Button>();
+        button.transition = Selectable.Transition.ColorTint;
+        button.targetGraphic = image;
+
+        var label = CreateText(buttonObject.transform, "Label", 22, TextAlignmentOptions.Center, FontStyles.Bold);
+        label.color = Color.white;
+        ConfigureStretch(label.GetComponent<RectTransform>(), 18f, 6f, 18f, 6f);
+
+        return button;
+    }
+
     private Transform ResolveDynamicParent()
     {
         if (dynamicQuestionContainer != null)
@@ -384,9 +606,30 @@ public class QuestionnairePanelUI : MonoBehaviour
 
     private void PresentDynamicQuestion()
     {
+        SetLegacySubmitButtonsVisible(false);
+
         var activeGroup = ResolveActiveDynamicResponseGroup();
         BindDynamicResponseGroup(activeGroup);
         ResolveDynamicProgressBar();
+
+        while (_dynamicSteps != null && _currentDynamicQuestionIndex < _dynamicSteps.Length)
+        {
+            var candidate = _dynamicSteps[_currentDynamicQuestionIndex];
+            if (!ShouldPresentStep(candidate))
+            {
+                _currentDynamicQuestionIndex++;
+                continue;
+            }
+
+            if (IsHiddenStep(candidate))
+            {
+                RecordHiddenAnswer(candidate);
+                _currentDynamicQuestionIndex++;
+                continue;
+            }
+
+            break;
+        }
 
         if (_dynamicSteps == null || _dynamicSteps.Length == 0 || _currentDynamicQuestionIndex >= _dynamicSteps.Length)
         {
@@ -395,9 +638,9 @@ public class QuestionnairePanelUI : MonoBehaviour
         }
 
         var step = _dynamicSteps[_currentDynamicQuestionIndex];
-        var title = step != null ? step.prompt : string.Empty;
-        var currentQuestion = _currentDynamicQuestionIndex + 1;
-        var totalQuestions = _dynamicSteps.Length;
+        var title = BuildQuestionTitle(step);
+        var currentQuestion = CountVisibleUserStepsUntil(_currentDynamicQuestionIndex);
+        var totalQuestions = CountVisibleUserSteps();
 
         if (dynamicQuestionText != null)
         {
@@ -416,6 +659,19 @@ public class QuestionnairePanelUI : MonoBehaviour
 
         ApplyDynamicTextStyles();
 
+        if (UsesTextInput(step) || UsesTextAreaInput(step) || UsesNumberInput(step) || UsesNumberPairInput(step))
+        {
+            SetScaleAnchorLabelsVisible(false);
+            PresentDynamicInputQuestion(step);
+            return;
+        }
+
+        SetOptionalButtonSkipVisible(false);
+        if (activeGroup != null)
+        {
+            activeGroup.gameObject.SetActive(true);
+        }
+
         var optionCount = GetOptionCount(step);
         EnsureDynamicOptionCapacity(activeGroup, Mathf.Max(optionCount, ResolveRequiredButtonCapacity()));
         CacheDynamicOptionButtons();
@@ -426,11 +682,780 @@ public class QuestionnairePanelUI : MonoBehaviour
         {
             ConfigureDynamicOptionLayout(activeGroup.transform, optionCount, step);
             ApplyVrOptionButtonStyles(activeGroup.transform, optionCount, step);
+            UpdateScaleAnchorLabels(activeGroup.transform, step, optionCount);
+        }
+        else
+        {
+            SetScaleAnchorLabelsVisible(false);
         }
 
         BindDynamicResponseGroup(activeGroup);
         activeGroup?.BeginResponseWindow();
         onQuestionChanged?.Invoke();
+    }
+
+    private void PresentDynamicInputQuestion(QuestionnaireQuestionStep step)
+    {
+        EnsureDynamicInputSurface();
+
+        var activeGroup = ResolveActiveDynamicResponseGroup();
+        if (activeGroup != null)
+        {
+            activeGroup.ClearResponse();
+            activeGroup.gameObject.SetActive(false);
+        }
+
+        SetDynamicInputVisible(true);
+        ConfigureDynamicInputPlacement(false);
+        _optionalButtonSkipActive = false;
+        _inputStepStartedAt = Time.realtimeSinceStartup;
+
+        var usesPrimaryInput = UsesTextInput(step) || UsesTextAreaInput(step) || UsesNumberInput(step);
+        if (dynamicTextInput != null)
+        {
+            dynamicTextInput.gameObject.SetActive(usesPrimaryInput);
+            dynamicTextInput.SetTextWithoutNotify(ResolveDefaultInputValue(step));
+            dynamicTextInput.contentType = UsesNumberInput(step)
+                ? TMP_InputField.ContentType.DecimalNumber
+                : TMP_InputField.ContentType.Standard;
+            dynamicTextInput.lineType = UsesTextAreaInput(step)
+                ? TMP_InputField.LineType.MultiLineNewline
+                : TMP_InputField.LineType.SingleLine;
+            ConfigureInputHeight(dynamicTextInput, UsesTextAreaInput(step) ? 132f : 64f);
+            SetPlaceholder(
+                dynamicTextInput,
+                UsesNumberInput(step)
+                    ? AppLocalization.T("question.number_placeholder")
+                    : AppLocalization.T("question.text_placeholder"));
+        }
+
+        var useNumberPair = UsesNumberPairInput(step);
+        if (dynamicNumberPairRoot != null)
+        {
+            dynamicNumberPairRoot.SetActive(useNumberPair);
+        }
+
+        SetNumberInputVisible(dynamicNumberInputA, useNumberPair);
+        SetNumberInputVisible(dynamicNumberInputB, useNumberPair);
+        SetLabelVisible(dynamicNumberLabelA, useNumberPair);
+        SetLabelVisible(dynamicNumberLabelB, useNumberPair);
+
+        if (useNumberPair)
+        {
+            dynamicNumberInputA.SetTextWithoutNotify(string.Empty);
+            dynamicNumberInputB.SetTextWithoutNotify(string.Empty);
+            SetPlaceholder(dynamicNumberInputA, AppLocalization.T("question.number_placeholder"));
+            SetPlaceholder(dynamicNumberInputB, AppLocalization.T("question.number_placeholder"));
+
+            if (dynamicNumberLabelA != null)
+            {
+                dynamicNumberLabelA.text = ResolveOptionLabel(step, 0);
+            }
+
+            if (dynamicNumberLabelB != null)
+            {
+                dynamicNumberLabelB.text = ResolveOptionLabel(step, 1);
+            }
+        }
+
+        var buttonLabel = dynamicInputButton != null ? dynamicInputButton.GetComponentInChildren<TMP_Text>(true) : null;
+        if (buttonLabel != null)
+        {
+            buttonLabel.text = AppLocalization.T("question.continue");
+        }
+
+        RefreshInputButtonState();
+        onQuestionChanged?.Invoke();
+    }
+
+    private void HandleInputButtonClicked()
+    {
+        if (_optionalButtonSkipActive)
+        {
+            _optionalButtonSkipActive = false;
+            _currentDynamicQuestionIndex++;
+            PresentDynamicQuestion();
+            return;
+        }
+
+        if (_dynamicSteps == null || _currentDynamicQuestionIndex >= _dynamicSteps.Length)
+        {
+            return;
+        }
+
+        var step = _dynamicSteps[_currentDynamicQuestionIndex];
+        if (!TryRecordInputAnswer(step))
+        {
+            RefreshInputButtonState();
+            return;
+        }
+
+        _currentDynamicQuestionIndex++;
+        PresentDynamicQuestion();
+    }
+
+    private bool TryRecordInputAnswer(QuestionnaireQuestionStep step)
+    {
+        if (questionnairePanel == null || step == null)
+        {
+            return false;
+        }
+
+        object value;
+        if (UsesTextInput(step) || UsesTextAreaInput(step))
+        {
+            var text = dynamicTextInput != null ? dynamicTextInput.text.Trim() : string.Empty;
+            if (string.IsNullOrWhiteSpace(text))
+            {
+                return !step.required;
+            }
+
+            value = text;
+        }
+        else if (UsesNumberInput(step))
+        {
+            var text = dynamicTextInput != null ? dynamicTextInput.text.Trim() : string.Empty;
+            if (string.IsNullOrWhiteSpace(text))
+            {
+                return !step.required;
+            }
+
+            if (!TryParseInputNumber(dynamicTextInput, out var number))
+            {
+                return false;
+            }
+
+            if (!IsNumberInRange(step, number))
+            {
+                return false;
+            }
+
+            value = number;
+        }
+        else if (UsesNumberPairInput(step))
+        {
+            var firstText = dynamicNumberInputA != null ? dynamicNumberInputA.text.Trim() : string.Empty;
+            var secondText = dynamicNumberInputB != null ? dynamicNumberInputB.text.Trim() : string.Empty;
+            if (string.IsNullOrWhiteSpace(firstText) && string.IsNullOrWhiteSpace(secondText))
+            {
+                return !step.required;
+            }
+
+            if (!TryParseInputNumber(dynamicNumberInputA, out var first) ||
+                !TryParseInputNumber(dynamicNumberInputB, out var second))
+            {
+                return false;
+            }
+
+            value = new Dictionary<string, object>
+            {
+                { ResolvePairValueKey(step, 0), first },
+                { ResolvePairValueKey(step, 1), second }
+            };
+        }
+        else
+        {
+            return false;
+        }
+
+        var responseTimeMs = Mathf.Max(0, Mathf.RoundToInt((Time.realtimeSinceStartup - _inputStepStartedAt) * 1000f));
+        questionnairePanel.RecordAnswer(new QuestionnaireAnswer
+        {
+            question_id = step.questionId,
+            key = step.field,
+            field = step.field,
+            type = step.type,
+            value = value,
+            label = step.prompt,
+            response_time_ms = responseTimeMs,
+            temps_reaccio_ms = responseTimeMs,
+            ordre = step.order > 0 ? step.order : _currentDynamicQuestionIndex + 1
+        });
+
+        SetAnswerValue(step, value);
+        return true;
+    }
+
+    private void RefreshInputButtonState()
+    {
+        if (dynamicInputButton == null || _dynamicSteps == null || _currentDynamicQuestionIndex >= _dynamicSteps.Length)
+        {
+            return;
+        }
+
+        var step = _dynamicSteps[_currentDynamicQuestionIndex];
+        var valid = true;
+        if (UsesTextInput(step) || UsesTextAreaInput(step))
+        {
+            valid = !step.required || (dynamicTextInput != null && !string.IsNullOrWhiteSpace(dynamicTextInput.text));
+        }
+        else if (UsesNumberInput(step))
+        {
+            var hasText = dynamicTextInput != null && !string.IsNullOrWhiteSpace(dynamicTextInput.text);
+            valid = !step.required && !hasText;
+            if (hasText && TryParseInputNumber(dynamicTextInput, out var parsedNumber))
+            {
+                valid = IsNumberInRange(step, parsedNumber);
+            }
+        }
+        else if (UsesNumberPairInput(step))
+        {
+            var hasFirstText = dynamicNumberInputA != null && !string.IsNullOrWhiteSpace(dynamicNumberInputA.text);
+            var hasSecondText = dynamicNumberInputB != null && !string.IsNullOrWhiteSpace(dynamicNumberInputB.text);
+            valid = !step.required && !hasFirstText && !hasSecondText;
+            if (hasFirstText || hasSecondText)
+            {
+                valid = TryParseInputNumber(dynamicNumberInputA, out _) &&
+                        TryParseInputNumber(dynamicNumberInputB, out _);
+            }
+        }
+
+        dynamicInputButton.interactable = valid;
+    }
+
+    private void SetDynamicInputVisible(bool visible)
+    {
+        if (dynamicInputRoot != null)
+        {
+            dynamicInputRoot.SetActive(visible);
+        }
+    }
+
+    private void SetOptionalButtonSkipVisible(bool visible)
+    {
+        _optionalButtonSkipActive = visible;
+        EnsureDynamicInputSurface();
+        SetDynamicInputVisible(visible);
+
+        if (visible)
+        {
+            ConfigureDynamicInputPlacement(true);
+        }
+
+        if (dynamicTextInput != null)
+        {
+            dynamicTextInput.gameObject.SetActive(false);
+        }
+
+        if (dynamicNumberPairRoot != null)
+        {
+            dynamicNumberPairRoot.SetActive(false);
+        }
+
+        SetNumberInputVisible(dynamicNumberInputA, false);
+        SetNumberInputVisible(dynamicNumberInputB, false);
+        SetLabelVisible(dynamicNumberLabelA, false);
+        SetLabelVisible(dynamicNumberLabelB, false);
+
+        if (dynamicInputButton != null)
+        {
+            dynamicInputButton.interactable = true;
+            var buttonLabel = dynamicInputButton.GetComponentInChildren<TMP_Text>(true);
+            if (buttonLabel != null)
+            {
+                buttonLabel.text = AppLocalization.T("question.continue");
+            }
+        }
+    }
+
+    private void ConfigureDynamicInputPlacement(bool compactBelowOptions)
+    {
+        if (dynamicInputRoot == null)
+        {
+            return;
+        }
+
+        var rect = dynamicInputRoot.GetComponent<RectTransform>();
+        if (rect == null)
+        {
+            return;
+        }
+
+        rect.anchorMin = new Vector2(0.5f, 1f);
+        rect.anchorMax = new Vector2(0.5f, 1f);
+        rect.pivot = new Vector2(0.5f, 1f);
+
+        var layout = dynamicInputRoot.GetComponent<VerticalLayoutGroup>();
+        if (layout != null)
+        {
+            layout.childControlWidth = true;
+            layout.childControlHeight = true;
+            layout.childForceExpandHeight = false;
+            layout.childAlignment = TextAnchor.UpperCenter;
+            layout.padding = compactBelowOptions
+                ? new RectOffset(0, 0, 0, 0)
+                : new RectOffset(20, 20, 10, 10);
+            layout.spacing = compactBelowOptions ? 0f : 12f;
+            layout.childForceExpandWidth = !compactBelowOptions;
+        }
+
+        var buttonLayout = dynamicInputButton != null ? dynamicInputButton.GetComponent<LayoutElement>() : null;
+        if (buttonLayout != null)
+        {
+            buttonLayout.preferredWidth = 260f;
+            buttonLayout.minWidth = compactBelowOptions ? 260f : 0f;
+            buttonLayout.flexibleWidth = compactBelowOptions ? 0f : 1f;
+        }
+
+        if (!compactBelowOptions)
+        {
+            rect.sizeDelta = new Vector2(900f, 260f);
+            rect.anchoredPosition = new Vector2(0f, -230f);
+            return;
+        }
+
+        rect.sizeDelta = new Vector2(320f, 70f);
+        rect.anchoredPosition = new Vector2(0f, ResolveSkipButtonAnchoredY());
+    }
+
+    private float ResolveSkipButtonAnchoredY()
+    {
+        var activeGroup = ResolveActiveDynamicResponseGroup();
+        var optionsRect = activeGroup != null ? activeGroup.GetComponent<RectTransform>() : null;
+        if (optionsRect == null)
+        {
+            return -430f;
+        }
+
+        var optionHeight = Mathf.Max(90f, optionsRect.rect.height);
+        var y = optionsRect.anchoredPosition.y - optionHeight - 30f;
+        return Mathf.Clamp(y, -560f, -320f);
+    }
+
+    private static void SetNumberInputVisible(TMP_InputField input, bool visible)
+    {
+        if (input != null)
+        {
+            input.gameObject.SetActive(visible);
+        }
+    }
+
+    private static void SetLabelVisible(TMP_Text label, bool visible)
+    {
+        if (label != null)
+        {
+            label.gameObject.SetActive(visible);
+        }
+    }
+
+    private static void SetPlaceholder(TMP_InputField input, string value)
+    {
+        if (input == null || input.placeholder == null)
+        {
+            return;
+        }
+
+        if (input.placeholder is TMP_Text placeholder)
+        {
+            placeholder.text = value ?? string.Empty;
+        }
+    }
+
+    private static void ConfigureInputHeight(TMP_InputField input, float height)
+    {
+        if (input == null)
+        {
+            return;
+        }
+
+        var layout = input.GetComponent<LayoutElement>();
+        if (layout != null)
+        {
+            layout.preferredHeight = height;
+            layout.minHeight = height;
+        }
+    }
+
+    private static bool UsesTextInput(QuestionnaireQuestionStep step)
+    {
+        return step != null && string.Equals(step.type, "text", StringComparison.OrdinalIgnoreCase);
+    }
+
+    private static bool UsesTextAreaInput(QuestionnaireQuestionStep step)
+    {
+        return step != null && string.Equals(step.type, "textarea", StringComparison.OrdinalIgnoreCase);
+    }
+
+    private static bool UsesNumberInput(QuestionnaireQuestionStep step)
+    {
+        return step != null && string.Equals(step.type, "number", StringComparison.OrdinalIgnoreCase);
+    }
+
+    private static bool UsesNumberPairInput(QuestionnaireQuestionStep step)
+    {
+        return step != null && string.Equals(step.type, "number_pair", StringComparison.OrdinalIgnoreCase);
+    }
+
+    private static string ResolvePairValueKey(QuestionnaireQuestionStep step, int index)
+    {
+        if (step != null && step.values != null && index < step.values.Length && !string.IsNullOrWhiteSpace(step.values[index]))
+        {
+            return step.values[index];
+        }
+
+        return index == 0 ? "number_1" : "number_2";
+    }
+
+    private static bool TryParseInputNumber(TMP_InputField input, out double value)
+    {
+        value = 0d;
+        if (input == null || string.IsNullOrWhiteSpace(input.text))
+        {
+            return false;
+        }
+
+        var text = input.text.Trim();
+        return double.TryParse(text, NumberStyles.Float, CultureInfo.InvariantCulture, out value) ||
+               double.TryParse(text, NumberStyles.Float, CultureInfo.CurrentCulture, out value);
+    }
+
+    private bool ShouldPresentStep(QuestionnaireQuestionStep step)
+    {
+        if (step == null)
+        {
+            return false;
+        }
+
+        if (string.IsNullOrWhiteSpace(step.visibleIfField))
+        {
+            return true;
+        }
+
+        if (!_answerValuesByField.TryGetValue(step.visibleIfField, out var value))
+        {
+            return false;
+        }
+
+        return MatchesVisibleIfValue(value, step.visibleIfEquals);
+    }
+
+    private static bool MatchesVisibleIfValue(object value, bool expected)
+    {
+        if (value is bool boolValue)
+        {
+            return boolValue == expected;
+        }
+
+        if (value is string stringValue)
+        {
+            if (bool.TryParse(stringValue, out var parsedBool))
+            {
+                return parsedBool == expected;
+            }
+
+            return string.Equals(stringValue, expected ? "1" : "0", StringComparison.OrdinalIgnoreCase);
+        }
+
+        if (value is int intValue)
+        {
+            return (intValue != 0) == expected;
+        }
+
+        if (value is double doubleValue)
+        {
+            return (Math.Abs(doubleValue) > double.Epsilon) == expected;
+        }
+
+        if (value is float floatValue)
+        {
+            return (Mathf.Abs(floatValue) > Mathf.Epsilon) == expected;
+        }
+
+        return false;
+    }
+
+    private static bool IsHiddenStep(QuestionnaireQuestionStep step)
+    {
+        return step != null && string.Equals(step.type, "hidden", StringComparison.OrdinalIgnoreCase);
+    }
+
+    private void RecordHiddenAnswer(QuestionnaireQuestionStep step)
+    {
+        if (questionnairePanel == null || step == null)
+        {
+            return;
+        }
+
+        var value = ResolveHiddenValue(step.field);
+        questionnairePanel.RecordAnswer(new QuestionnaireAnswer
+        {
+            question_id = step.questionId,
+            key = step.field,
+            field = step.field,
+            type = step.type,
+            value = value,
+            label = step.prompt,
+            response_time_ms = 0,
+            temps_reaccio_ms = 0,
+            ordre = step.order > 0 ? step.order : _currentDynamicQuestionIndex + 1
+        });
+        SetAnswerValue(step, value);
+    }
+
+    private string ResolveHiddenValue(string field)
+    {
+        if (string.Equals(field, "session_id", StringComparison.OrdinalIgnoreCase))
+        {
+            return _runtimeSessionId;
+        }
+
+        if (string.Equals(field, "scenario_id", StringComparison.OrdinalIgnoreCase))
+        {
+            return _runtimeScenarioId;
+        }
+
+        if (string.Equals(field, "participant_code", StringComparison.OrdinalIgnoreCase))
+        {
+            return _runtimeParticipantCode;
+        }
+
+        return string.Empty;
+    }
+
+    private string ResolveDefaultInputValue(QuestionnaireQuestionStep step)
+    {
+        if (step != null &&
+            string.Equals(step.field, "participant_code", StringComparison.OrdinalIgnoreCase) &&
+            !string.IsNullOrWhiteSpace(_runtimeParticipantCode))
+        {
+            return _runtimeParticipantCode;
+        }
+
+        return string.Empty;
+    }
+
+    private void SetAnswerValue(QuestionnaireQuestionStep step, object value)
+    {
+        if (step == null || string.IsNullOrWhiteSpace(step.field))
+        {
+            return;
+        }
+
+        _answerValuesByField[step.field] = value;
+    }
+
+    private static bool IsNumberInRange(QuestionnaireQuestionStep step, double value)
+    {
+        if (step == null)
+        {
+            return true;
+        }
+
+        if (step.hasMin && value < step.min)
+        {
+            return false;
+        }
+
+        if (step.hasMax && value > step.max)
+        {
+            return false;
+        }
+
+        return true;
+    }
+
+    private string BuildQuestionTitle(QuestionnaireQuestionStep step)
+    {
+        if (step == null)
+        {
+            return string.Empty;
+        }
+
+        return step.prompt ?? string.Empty;
+    }
+
+    private void UpdateScaleAnchorLabels(Transform buttonsRoot, QuestionnaireQuestionStep step, int optionCount)
+    {
+        var shouldShow =
+            buttonsRoot != null &&
+            step != null &&
+            IsNumericScaleLayout(step, optionCount) &&
+            (!string.IsNullOrWhiteSpace(step.minLabel) || !string.IsNullOrWhiteSpace(step.maxLabel));
+
+        if (!shouldShow)
+        {
+            SetScaleAnchorLabelsVisible(false);
+            return;
+        }
+
+        EnsureScaleAnchorLabels(buttonsRoot);
+        if (_scaleAnchorLabelsRoot == null)
+        {
+            return;
+        }
+
+        _scaleAnchorLabelsRoot.gameObject.SetActive(true);
+        if (_scaleMinAnchorLabel != null)
+        {
+            _scaleMinAnchorLabel.text = step.minLabel ?? string.Empty;
+        }
+
+        if (_scaleMaxAnchorLabel != null)
+        {
+            _scaleMaxAnchorLabel.text = step.maxLabel ?? string.Empty;
+        }
+
+        var optionsRect = buttonsRoot as RectTransform;
+        var optionsWidth = optionsRect != null
+            ? Mathf.Max(1f, Mathf.Max(optionsRect.rect.width, optionsRect.sizeDelta.x))
+            : 820f;
+
+        _scaleAnchorLabelsRoot.sizeDelta = new Vector2(optionsWidth, 34f);
+
+        var layoutElement = _scaleAnchorLabelsRoot.GetComponent<LayoutElement>();
+        if (layoutElement != null)
+        {
+            layoutElement.minWidth = optionsWidth;
+            layoutElement.preferredWidth = optionsWidth;
+            layoutElement.minHeight = 28f;
+            layoutElement.preferredHeight = 34f;
+            layoutElement.flexibleWidth = 0f;
+            layoutElement.flexibleHeight = 0f;
+        }
+
+        var parentLayout = _scaleAnchorLabelsRoot.parent != null
+            ? _scaleAnchorLabelsRoot.parent.GetComponent<LayoutGroup>()
+            : null;
+
+        if (parentLayout != null)
+        {
+            var targetIndex = buttonsRoot.GetSiblingIndex();
+            if (_scaleAnchorLabelsRoot.GetSiblingIndex() < targetIndex)
+            {
+                targetIndex--;
+            }
+
+            _scaleAnchorLabelsRoot.SetSiblingIndex(Mathf.Max(0, targetIndex));
+            return;
+        }
+
+        if (optionsRect != null)
+        {
+            _scaleAnchorLabelsRoot.anchorMin = optionsRect.anchorMin;
+            _scaleAnchorLabelsRoot.anchorMax = optionsRect.anchorMax;
+            _scaleAnchorLabelsRoot.pivot = new Vector2(0.5f, 0.5f);
+            _scaleAnchorLabelsRoot.anchoredPosition = new Vector2(
+                0f,
+                optionsRect.anchoredPosition.y + optionsRect.rect.height * 0.5f + 34f);
+        }
+    }
+
+    private void EnsureScaleAnchorLabels(Transform buttonsRoot)
+    {
+        if (buttonsRoot == null)
+        {
+            return;
+        }
+
+        var parent = buttonsRoot.parent != null ? buttonsRoot.parent : transform;
+        if (_scaleAnchorLabelsRoot != null && _scaleAnchorLabelsRoot.parent != parent)
+        {
+            _scaleAnchorLabelsRoot.SetParent(parent, false);
+        }
+
+        if (_scaleAnchorLabelsRoot == null)
+        {
+            var labelsObject = new GameObject("ScaleAnchorLabels", typeof(RectTransform), typeof(LayoutElement));
+            labelsObject.transform.SetParent(parent, false);
+            _scaleAnchorLabelsRoot = labelsObject.GetComponent<RectTransform>();
+            _scaleMinAnchorLabel = CreateScaleAnchorLabel(_scaleAnchorLabelsRoot, "MinLabel", TextAlignmentOptions.Left);
+            _scaleMaxAnchorLabel = CreateScaleAnchorLabel(_scaleAnchorLabelsRoot, "MaxLabel", TextAlignmentOptions.Right);
+        }
+
+        ConfigureScaleAnchorLabel(_scaleMinAnchorLabel, 0f, 0.5f, TextAlignmentOptions.Left);
+        ConfigureScaleAnchorLabel(_scaleMaxAnchorLabel, 0.5f, 1f, TextAlignmentOptions.Right);
+    }
+
+    private static TMP_Text CreateScaleAnchorLabel(Transform parent, string name, TextAlignmentOptions alignment)
+    {
+        var labelObject = new GameObject(name, typeof(RectTransform), typeof(TextMeshProUGUI));
+        labelObject.transform.SetParent(parent, false);
+
+        var label = labelObject.GetComponent<TextMeshProUGUI>();
+        label.fontSize = 22f;
+        label.fontStyle = FontStyles.Bold;
+        label.color = new Color32(95, 107, 122, 255);
+        label.alignment = alignment;
+        label.enableAutoSizing = true;
+        label.fontSizeMin = 16f;
+        label.fontSizeMax = 24f;
+        label.enableWordWrapping = false;
+        label.overflowMode = TextOverflowModes.Ellipsis;
+        label.margin = new Vector4(0f, 0f, 0f, 0f);
+        label.raycastTarget = false;
+        return label;
+    }
+
+    private static void ConfigureScaleAnchorLabel(TMP_Text label, float anchorMinX, float anchorMaxX, TextAlignmentOptions alignment)
+    {
+        if (label == null)
+        {
+            return;
+        }
+
+        label.alignment = alignment;
+        var rectTransform = label.GetComponent<RectTransform>();
+        if (rectTransform == null)
+        {
+            return;
+        }
+
+        rectTransform.anchorMin = new Vector2(anchorMinX, 0f);
+        rectTransform.anchorMax = new Vector2(anchorMaxX, 1f);
+        rectTransform.pivot = new Vector2(anchorMinX <= 0f ? 0f : 1f, 0.5f);
+        rectTransform.offsetMin = anchorMinX <= 0f ? Vector2.zero : new Vector2(8f, 0f);
+        rectTransform.offsetMax = anchorMaxX >= 1f ? Vector2.zero : new Vector2(-8f, 0f);
+    }
+
+    private void SetScaleAnchorLabelsVisible(bool visible)
+    {
+        if (_scaleAnchorLabelsRoot != null)
+        {
+            _scaleAnchorLabelsRoot.gameObject.SetActive(visible);
+        }
+    }
+
+    private int CountVisibleUserSteps()
+    {
+        var count = 0;
+        if (_dynamicSteps == null)
+        {
+            return count;
+        }
+
+        for (var i = 0; i < _dynamicSteps.Length; i++)
+        {
+            if (ShouldCountAsUserStep(_dynamicSteps[i]))
+            {
+                count++;
+            }
+        }
+
+        return count;
+    }
+
+    private int CountVisibleUserStepsUntil(int index)
+    {
+        var count = 0;
+        if (_dynamicSteps == null)
+        {
+            return count;
+        }
+
+        for (var i = 0; i <= index && i < _dynamicSteps.Length; i++)
+        {
+            if (ShouldCountAsUserStep(_dynamicSteps[i]))
+            {
+                count++;
+            }
+        }
+
+        return Mathf.Max(1, count);
+    }
+
+    private bool ShouldCountAsUserStep(QuestionnaireQuestionStep step)
+    {
+        return step != null && !IsHiddenStep(step) && ShouldPresentStep(step);
     }
 
     private void ResolveDynamicProgressBar()
@@ -455,10 +1480,10 @@ public class QuestionnairePanelUI : MonoBehaviour
     {
         if (totalQuestions <= 0)
         {
-            return "PREGUNTA";
+            return AppLocalization.T("question.progress.default");
         }
 
-        return "PREGUNTA " + Mathf.Clamp(currentQuestion, 1, totalQuestions) + " DE " + totalQuestions;
+        return AppLocalization.F("question.progress", Mathf.Clamp(currentQuestion, 1, totalQuestions), totalQuestions);
     }
 
     private void ResetSelectableOptionButtons()
@@ -520,7 +1545,9 @@ public class QuestionnairePanelUI : MonoBehaviour
             return;
         }
 
-        QuestionnaireResponseRecorder.Apply(questionnairePanel, _dynamicSteps[_currentDynamicQuestionIndex], response, _currentDynamicQuestionIndex + 1);
+        var step = _dynamicSteps[_currentDynamicQuestionIndex];
+        QuestionnaireResponseRecorder.Apply(questionnairePanel, step, response, _currentDynamicQuestionIndex + 1);
+        SetAnswerValue(step, QuestionnaireResponseRecorder.ResolveResponseValue(step, response));
         _currentDynamicQuestionIndex++;
         PresentDynamicQuestion();
     }
@@ -529,6 +1556,10 @@ public class QuestionnairePanelUI : MonoBehaviour
     {
         PushCurrentInputValues();
         ResolveActiveDynamicResponseGroup()?.ClearResponse();
+        SetDynamicInputVisible(false);
+        SetScaleAnchorLabelsVisible(false);
+        _optionalButtonSkipActive = false;
+        _dynamicQuestionnaireActive = false;
         questionnairePanel?.Confirm();
         onConfirm?.Invoke();
     }
@@ -562,6 +1593,7 @@ public class QuestionnairePanelUI : MonoBehaviour
         var accent = new Color32(16, 42, 86, 255);
         var image = buttonObject.GetComponent<Image>();
         image.color = Color.white;
+        ConfigureOptionImage(image);
 
         var button = buttonObject.GetComponent<Button>();
         button.transition = Selectable.Transition.None;
@@ -589,13 +1621,35 @@ public class QuestionnairePanelUI : MonoBehaviour
         selectableOption.Initialize(string.Empty, index, false, label, null);
 
         var shadow = buttonObject.AddComponent<Shadow>();
-        shadow.effectColor = new Color(0.02f, 0.04f, 0.08f, 0.18f);
-        shadow.effectDistance = new Vector2(0f, -4f);
+        shadow.effectColor = new Color(0.02f, 0.04f, 0.08f, 0.1f);
+        shadow.effectDistance = new Vector2(0f, -2f);
 
         var animator = buttonObject.AddComponent<LeanUIButtonAnimator>();
         animator.ConfigureMotion(1.035f, 0.94f, 0f, 0f, 0.05f);
 
         return button;
+    }
+
+    private static void ConfigureOptionImage(Image image)
+    {
+        if (image == null)
+        {
+            return;
+        }
+
+#if UNITY_EDITOR
+        if (image.sprite == null)
+        {
+            image.sprite = AssetDatabase.LoadAssetAtPath<Sprite>(RoundedButtonSpritePath);
+        }
+#endif
+
+        if (image.sprite != null)
+        {
+            image.type = Image.Type.Sliced;
+            image.preserveAspect = false;
+            image.pixelsPerUnitMultiplier = 1f;
+        }
     }
 
     private static void ConfigureDynamicOptionLayout(Transform buttonsRoot, int capacity, QuestionnaireQuestionStep step = null)
@@ -629,12 +1683,16 @@ public class QuestionnairePanelUI : MonoBehaviour
         grid.cellSize = cellSize;
         grid.spacing = spacing;
         grid.childAlignment = TextAnchor.MiddleCenter;
+        grid.startAxis = GridLayoutGroup.Axis.Horizontal;
+        grid.startCorner = GridLayoutGroup.Corner.UpperLeft;
         grid.constraint = GridLayoutGroup.Constraint.FixedColumnCount;
         grid.constraintCount = columns;
 
         var rectTransform = buttonsRoot as RectTransform;
         if (rectTransform != null)
         {
+            rectTransform.pivot = new Vector2(0.5f, rectTransform.pivot.y);
+            rectTransform.anchoredPosition = new Vector2(0f, rectTransform.anchoredPosition.y);
             rectTransform.sizeDelta = new Vector2(width, height);
         }
 
@@ -691,7 +1749,7 @@ public class QuestionnairePanelUI : MonoBehaviour
                 button.targetGraphic = image;
                 image.color = ButtonNormal;
                 image.raycastTarget = true;
-                image.pixelsPerUnitMultiplier = 1f;
+                ConfigureOptionImage(image);
             }
 
             var outline = button.GetComponent<Outline>();
@@ -701,7 +1759,7 @@ public class QuestionnairePanelUI : MonoBehaviour
             }
 
             outline.effectColor = ButtonBorder;
-            outline.effectDistance = spec.NumericScale ? new Vector2(2.5f, -2.5f) : new Vector2(2f, -2f);
+            outline.effectDistance = new Vector2(1f, -1f);
             outline.useGraphicAlpha = true;
 
             var shadow = button.GetComponent<Shadow>();
@@ -710,8 +1768,8 @@ public class QuestionnairePanelUI : MonoBehaviour
                 shadow = button.gameObject.AddComponent<Shadow>();
             }
 
-            shadow.effectColor = new Color(0.02f, 0.04f, 0.08f, 0.18f);
-            shadow.effectDistance = spec.NumericScale ? new Vector2(0f, -5f) : new Vector2(0f, -4f);
+            shadow.effectColor = new Color(0.02f, 0.04f, 0.08f, 0.1f);
+            shadow.effectDistance = new Vector2(0f, -2f);
             shadow.useGraphicAlpha = true;
 
             var label = button.GetComponentInChildren<TMP_Text>(true);
@@ -757,12 +1815,12 @@ public class QuestionnairePanelUI : MonoBehaviour
 
         if (activeCount <= 4)
         {
-            return new OptionLayoutSpec(2, new Vector2(264f, 78f), new Vector2(16f, 14f), false);
+            return new OptionLayoutSpec(activeCount, new Vector2(184f, 78f), new Vector2(16f, 0f), false);
         }
 
         if (activeCount <= 5)
         {
-            return new OptionLayoutSpec(3, new Vector2(178f, 82f), new Vector2(14f, 14f), false);
+            return new OptionLayoutSpec(activeCount, new Vector2(164f, 82f), new Vector2(14f, 0f), false);
         }
 
         if (activeCount <= 6)
@@ -780,7 +1838,7 @@ public class QuestionnairePanelUI : MonoBehaviour
 
     private static bool IsNumericScaleLayout(QuestionnaireQuestionStep step, int optionCount)
     {
-        if (step == null || optionCount <= 0 || optionCount > 5)
+        if (step == null || optionCount <= 0 || optionCount > 7)
         {
             return false;
         }

@@ -23,9 +23,9 @@ namespace TfgVrEkman.UI
         [SerializeField] private TMP_Text secondaryInstructionLabel;
         [SerializeField] private Color emptyCanvasColor = Color.black;
         [SerializeField] private Color visibleCanvasColor = Color.white;
-        [SerializeField] private string viewingPrompt = "Mira la imatge i tria quina emoció et transmet";
-        [SerializeField] private string countdownPrompt = "Els botons apareixeran sota la imatge en {0} s.";
-        [SerializeField] private string responsePrompt = "Fes servir els botons de sota la imatge per respondre.";
+        [SerializeField] private string viewingPromptKey = "emotion.viewing_prompt";
+        [SerializeField] private string countdownPromptKey = "emotion.countdown_prompt";
+        [SerializeField] private string responsePromptKey = "emotion.response_prompt";
         [SerializeField, Min(0f)] private float viewingDelaySeconds = 5f;
         [SerializeField] private RectTransform worldResponseCanvas;
         [SerializeField] private string[] emotions =
@@ -46,6 +46,9 @@ namespace TfgVrEkman.UI
         private Coroutine _responseRevealRoutine;
         private RectTransform _worldResponseCanvas;
         private Texture2D _pendingTrialTexture;
+        private int _lastCurrentTrial;
+        private int _lastTotalTrials;
+        private int _lastRemainingSeconds;
 
         public string SelectedEmotion { get; private set; } = string.Empty;
         public int LastReactionTimeMs { get; private set; }
@@ -67,17 +70,21 @@ namespace TfgVrEkman.UI
             ResolveCanvasTargets();
             ResolveProgressReferences();
             ResolveInstructionReferences();
+            ApplyEmotionResponseOptions();
             ApplyTexture(null);
             ApplyTrialProgress(0, 0);
         }
 
         private void OnEnable()
         {
+            AppLocalization.LanguageChanged -= HandleLanguageChanged;
+            AppLocalization.LanguageChanged += HandleLanguageChanged;
             BindResponseGroup();
         }
 
         private void OnDisable()
         {
+            AppLocalization.LanguageChanged -= HandleLanguageChanged;
             StopResponseRevealRoutine();
             IsResponseWindowActive = false;
             _pendingTrialTexture = null;
@@ -86,6 +93,7 @@ namespace TfgVrEkman.UI
 
         private void OnDestroy()
         {
+            AppLocalization.LanguageChanged -= HandleLanguageChanged;
             UnbindResponseGroup();
             ReleaseRuntimeSprite();
         }
@@ -140,6 +148,7 @@ namespace TfgVrEkman.UI
             SetVisible(true);
             EnsureWorldResponseControls();
             ResetSelectableOptionButtons();
+            ApplyEmotionResponseOptions();
 
             if (ShouldShowViewingCountdown(currentTrial))
             {
@@ -288,6 +297,7 @@ namespace TfgVrEkman.UI
 
             responseGroup.ResponseSubmitted -= HandleTrackedResponse;
             responseGroup.ResponseSubmitted += HandleTrackedResponse;
+            ApplyEmotionResponseOptions();
         }
 
         private void UnbindResponseGroup()
@@ -457,6 +467,8 @@ namespace TfgVrEkman.UI
         private void SetInstructionText(int remainingSeconds)
         {
             ResolveInstructionReferences();
+            _lastRemainingSeconds = Mathf.Max(0, remainingSeconds);
+            var viewingPrompt = AppLocalization.T(viewingPromptKey);
 
             if (instructionLabel != null)
             {
@@ -466,14 +478,14 @@ namespace TfgVrEkman.UI
             if (secondaryInstructionLabel != null)
             {
                 secondaryInstructionLabel.text = remainingSeconds > 0
-                    ? string.Format(countdownPrompt, remainingSeconds)
-                    : responsePrompt;
+                    ? AppLocalization.F(countdownPromptKey, remainingSeconds)
+                    : AppLocalization.T(responsePromptKey);
                 return;
             }
 
             if (instructionLabel != null && remainingSeconds > 0)
             {
-                instructionLabel.text = viewingPrompt + "\n" + remainingSeconds;
+                instructionLabel.text = viewingPrompt + "\n" + AppLocalization.F(countdownPromptKey, remainingSeconds);
             }
         }
 
@@ -579,6 +591,8 @@ namespace TfgVrEkman.UI
         private void ApplyTrialProgress(int currentTrial, int totalTrials)
         {
             ResolveProgressReferences();
+            _lastCurrentTrial = currentTrial;
+            _lastTotalTrials = totalTrials;
 
             var total = Mathf.Max(0, totalTrials);
             var current = total > 0 ? Mathf.Clamp(currentTrial, 1, total) : 0;
@@ -586,8 +600,8 @@ namespace TfgVrEkman.UI
             if (progressLabel != null)
             {
                 progressLabel.text = total > 0
-                    ? "IMATGE " + current + " DE " + total
-                    : "IMATGE";
+                    ? AppLocalization.F("emotion.progress", current, total)
+                    : AppLocalization.T("ui.progress.image");
             }
 
             if (progressBar != null)
@@ -667,6 +681,95 @@ namespace TfgVrEkman.UI
                 Destroy(_runtimeSprite);
                 _runtimeSprite = null;
             }
+        }
+
+        private void HandleLanguageChanged()
+        {
+            ApplyEmotionButtonLabels();
+            ApplyTrialProgress(_lastCurrentTrial, _lastTotalTrials);
+            SetInstructionText(IsResponseWindowActive ? 0 : _lastRemainingSeconds);
+        }
+
+        private void ApplyEmotionResponseOptions()
+        {
+            if (responseGroup != null && emotions != null && emotions.Length > 0)
+            {
+                responseGroup.SetOptionValues(emotions);
+            }
+
+            ApplyEmotionButtonLabels();
+        }
+
+        private void ApplyEmotionButtonLabels()
+        {
+            var buttonRoot = responseRoot != null
+                ? responseRoot.transform
+                : responseGroup != null ? responseGroup.transform : null;
+            if (buttonRoot == null || emotions == null || emotions.Length == 0)
+            {
+                return;
+            }
+
+            var buttons = buttonRoot.GetComponentsInChildren<Button>(true);
+            for (var i = 0; i < buttons.Length && i < emotions.Length; i++)
+            {
+                if (buttons[i] == null)
+                {
+                    continue;
+                }
+
+                var label = buttons[i].GetComponentInChildren<TMP_Text>(true);
+                if (label != null)
+                {
+                    label.text = ResolveEmotionDisplayName(emotions[i]);
+                }
+            }
+        }
+
+        private static string ResolveEmotionDisplayName(string value)
+        {
+            var lookup = NormalizeLookup(value);
+            if (lookup.Contains("alegr") || lookup.Contains("joy") || lookup.Contains("happ"))
+            {
+                return AppLocalization.T("ui.emotion.joy");
+            }
+
+            if (lookup.Contains("trist") || lookup.Contains("sad"))
+            {
+                return AppLocalization.T("ui.emotion.sadness");
+            }
+
+            if (lookup.Contains("ira") ||
+                lookup.Contains("anger") ||
+                lookup.Contains("rab") ||
+                lookup.Contains("enfad") ||
+                lookup.Contains("enoj") ||
+                lookup.Contains("enuig"))
+            {
+                return AppLocalization.T("ui.emotion.anger");
+            }
+
+            if (lookup.Contains("fastig") || lookup.Contains("fastic") || lookup.Contains("asco") || lookup.Contains("disgust"))
+            {
+                return AppLocalization.T("ui.emotion.disgust");
+            }
+
+            if (lookup.Contains("por") || lookup.Contains("miedo") || lookup.Contains("fear"))
+            {
+                return AppLocalization.T("ui.emotion.fear");
+            }
+
+            if (lookup.Contains("neut") || lookup.Contains("neutral"))
+            {
+                return AppLocalization.T("ui.emotion.neutral");
+            }
+
+            if (lookup.Contains("sorp") || lookup.Contains("surpris"))
+            {
+                return AppLocalization.T("ui.emotion.surprise");
+            }
+
+            return value ?? string.Empty;
         }
 
         private static string NormalizeLookup(string value)

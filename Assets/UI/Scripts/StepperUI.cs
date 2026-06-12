@@ -33,6 +33,22 @@ namespace TfgEkman.UI
             connectorLines = stepConnectorLines;
         }
 
+        public void SetLabels(string[] stepLabels)
+        {
+            if (labels == null || stepLabels == null)
+            {
+                return;
+            }
+
+            for (int index = 0; index < labels.Length && index < stepLabels.Length; index++)
+            {
+                if (labels[index] != null)
+                {
+                    labels[index].text = stepLabels[index] ?? string.Empty;
+                }
+            }
+        }
+
         public void SetStep(int currentIndex)
         {
             if (circles == null || circleTexts == null || labels == null)
@@ -58,7 +74,7 @@ namespace TfgEkman.UI
 
                 if (circleTexts[index] != null)
                 {
-                    circleTexts[index].text = completed ? "✓" : (index + 1).ToString();
+                    circleTexts[index].text = completed ? "\u2713" : (index + 1).ToString();
                     circleTexts[index].color = inactive ? secondaryText : white;
                 }
 

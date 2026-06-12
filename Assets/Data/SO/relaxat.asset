@@ -23,10 +23,11 @@ MonoBehaviour:
   SkipConnectionCheck: 0
   UseVrFlow: 1
   SkipRegistrationPanelInVr: 1
-  GeneratedParticipantCodePrefix: VR
-  QuestionnaireDefinitionPath: /questionnaires/active
-  QuestionnaireMode: vr
-  Scenario: relaxat
+  FormDefinitionName: pre_experiment_v1
+  PostScenarioQuestionnaireDefinitionName: post_scenario_presence_v1
+  RunInitialQuestionnaireOncePerSequence: 1
+  FinalQuestionnaireDefinitionName: final_experiment_v1
+  Scenario: relaxed
   QuestionnaireDwellSeconds: 0.6
   TrialDwellSeconds: 0.8
   BlackScreenMs: 200

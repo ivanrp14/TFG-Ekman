@@ -1613,7 +1613,6 @@ MonoBehaviour:
   FaceProvider: {fileID: 0}
   Panel: {fileID: 7000000000000000079}
   Buffer: {fileID: 1898264592}
-  useVrFlow: 1
   registerPanel: {fileID: 0}
   briefingPanel: {fileID: 7000000000000000115}
   questionnairePanel: {fileID: 7000000000000000005}
@@ -1621,7 +1620,6 @@ MonoBehaviour:
   finalPanel: {fileID: 7000000000000000147}
   loadingPanel: {fileID: 7000000000000000084}
   loadingDelaySeconds: 0.2
-  participantService: {fileID: 1898264598}
   sessionService: {fileID: 1898264597}
   questionnaireService: {fileID: 1898264596}
   resultsService: {fileID: 1898264595}
