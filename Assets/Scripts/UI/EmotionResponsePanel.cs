@@ -50,6 +50,14 @@ namespace TfgVrEkman.UI
         private int _lastTotalTrials;
         private int _lastRemainingSeconds;
 
+        private const float ResponseRootMaxWidth = 760f;
+        private const float ResponseRootMinWidth = 620f;
+        private const float ResponseRootHorizontalMargin = 18f;
+        private const float ResponseButtonMinWidth = 146f;
+        private const float ResponseButtonMaxWidth = 176f;
+        private const float ResponseButtonMinHeight = 72f;
+        private const float ResponseButtonMaxHeight = 82f;
+
         public string SelectedEmotion { get; private set; } = string.Empty;
         public int LastReactionTimeMs { get; private set; }
         public bool IsResponseWindowActive { get; private set; }
@@ -153,9 +161,9 @@ namespace TfgVrEkman.UI
             if (ShouldShowViewingCountdown(currentTrial))
             {
                 _pendingTrialTexture = texture;
-                ApplyTexture(null);
+                ApplyTexture(texture);
                 SetInstructionText(Mathf.CeilToInt(Mathf.Max(0f, viewingDelaySeconds)));
-                SetResponseControlsVisible(false);
+                ShowResponseControlsPreview();
                 _responseRevealRoutine = StartCoroutine(RevealResponseControlsAfterViewingDelay());
                 return;
             }
@@ -491,8 +499,6 @@ namespace TfgVrEkman.UI
 
         private IEnumerator RevealResponseControlsAfterViewingDelay()
         {
-            responseGroup?.ClearResponse();
-
             var delay = Mathf.Max(0f, viewingDelaySeconds);
             if (delay > 0f)
             {
@@ -508,12 +514,11 @@ namespace TfgVrEkman.UI
             ApplyTexture(_pendingTrialTexture);
             _pendingTrialTexture = null;
             SetInstructionText(0);
-            EnsureWorldResponseControls();
-            SetResponseControlsVisible(true);
-            ResetSelectableOptionButtons();
+            ActivateResponseControls();
             _trialStartedAt = Time.realtimeSinceStartup;
             IsResponseWindowActive = true;
             responseGroup?.BeginResponseWindow();
+            SetResponseButtonsInteractable(true);
             _responseRevealRoutine = null;
         }
 
@@ -525,12 +530,32 @@ namespace TfgVrEkman.UI
         private void ShowResponseControlsImmediately()
         {
             SetInstructionText(0);
-            EnsureWorldResponseControls();
-            SetResponseControlsVisible(true);
-            ResetSelectableOptionButtons();
+            ActivateResponseControls();
             _trialStartedAt = Time.realtimeSinceStartup;
             IsResponseWindowActive = true;
             responseGroup?.BeginResponseWindow();
+            SetResponseButtonsInteractable(true);
+        }
+
+        private void ShowResponseControlsPreview()
+        {
+            responseGroup?.ClearResponse();
+            EnsureWorldResponseControls();
+            SetResponseControlsVisible(true);
+            ApplyEmotionButtonLayout();
+            ResetSelectableOptionButtons();
+            SetResponseButtonsInteractable(false);
+            IsResponseWindowActive = false;
+        }
+
+        private void ActivateResponseControls()
+        {
+            responseGroup?.ClearResponse();
+            EnsureWorldResponseControls();
+            SetResponseControlsVisible(true);
+            ApplyEmotionButtonLayout();
+            ResetSelectableOptionButtons();
+            SetResponseButtonsInteractable(true);
         }
 
         private void StopResponseRevealRoutine()
@@ -585,6 +610,143 @@ namespace TfgVrEkman.UI
                 responseRoot.transform.localPosition = Vector3.zero;
                 responseRoot.transform.localRotation = Quaternion.identity;
                 responseRoot.transform.localScale = Vector3.one;
+            }
+        }
+
+        private void ApplyEmotionButtonLayout()
+        {
+            var buttonRoot = responseRoot != null
+                ? responseRoot.transform
+                : responseGroup != null ? responseGroup.transform : null;
+            if (buttonRoot == null)
+            {
+                return;
+            }
+
+            var buttons = buttonRoot.GetComponentsInChildren<Button>(true);
+            if (buttons == null || buttons.Length == 0)
+            {
+                return;
+            }
+
+            var activeButtons = new System.Collections.Generic.List<Button>(buttons.Length);
+            for (var i = 0; i < buttons.Length; i++)
+            {
+                if (buttons[i] != null && buttons[i].gameObject.activeSelf)
+                {
+                    activeButtons.Add(buttons[i]);
+                }
+            }
+
+            var count = activeButtons.Count;
+            if (count == 0)
+            {
+                return;
+            }
+
+            var rootRect = buttonRoot as RectTransform;
+
+            var firstRowCount = count <= 4 ? count : Mathf.CeilToInt(count / 2f);
+            if (count == 7)
+            {
+                firstRowCount = 4;
+            }
+
+            var secondRowCount = Mathf.Max(0, count - firstRowCount);
+            var widestRowCount = Mathf.Max(firstRowCount, secondRowCount);
+            var horizontalGap = count <= 4 ? 22f : 16f;
+            var verticalGap = 16f;
+            var availableWidth = ResolveResponseRootWidth(rootRect);
+            var maxButtonWidth = (availableWidth - Mathf.Max(0, widestRowCount - 1) * horizontalGap) / Mathf.Max(1, widestRowCount);
+            var buttonSize = ResolveEmotionButtonSize(activeButtons, maxButtonWidth);
+            var rowStep = buttonSize.y + verticalGap;
+            var layoutHeight = secondRowCount > 0 ? rowStep + buttonSize.y : buttonSize.y;
+
+            if (rootRect != null)
+            {
+                rootRect.sizeDelta = new Vector2(availableWidth, layoutHeight);
+                rootRect.anchorMin = new Vector2(0.5f, 0.5f);
+                rootRect.anchorMax = new Vector2(0.5f, 0.5f);
+                rootRect.pivot = new Vector2(0.5f, 0.5f);
+                rootRect.anchoredPosition = Vector2.zero;
+                rootRect.localRotation = Quaternion.identity;
+                rootRect.localScale = Vector3.one;
+                rootRect.localPosition = new Vector3(rootRect.localPosition.x, rootRect.localPosition.y, 0f);
+            }
+
+            for (var i = 0; i < count; i++)
+            {
+                var row = i < firstRowCount ? 0 : 1;
+                var column = row == 0 ? i : i - firstRowCount;
+                var rowCount = row == 0 ? firstRowCount : secondRowCount;
+                var x = (column - (rowCount - 1) * 0.5f) * (buttonSize.x + horizontalGap);
+                var y = secondRowCount > 0
+                    ? (row == 0 ? rowStep * 0.5f : -rowStep * 0.5f)
+                    : 0f;
+
+                var rect = activeButtons[i].transform as RectTransform;
+                if (rect == null)
+                {
+                    continue;
+                }
+
+                rect.anchorMin = new Vector2(0.5f, 0.5f);
+                rect.anchorMax = new Vector2(0.5f, 0.5f);
+                rect.pivot = new Vector2(0.5f, 0.5f);
+                rect.sizeDelta = buttonSize;
+                rect.anchoredPosition = new Vector2(x, y);
+                rect.localRotation = Quaternion.identity;
+                rect.localScale = Vector3.one;
+                rect.localPosition = new Vector3(rect.localPosition.x, rect.localPosition.y, 0f);
+            }
+        }
+
+        private static float ResolveResponseRootWidth(RectTransform rootRect)
+        {
+            var parentRect = rootRect != null ? rootRect.parent as RectTransform : null;
+            var parentWidth = parentRect != null && parentRect.rect.width > 1f
+                ? parentRect.rect.width
+                : ResponseRootMaxWidth;
+            var availableWidth = parentWidth - ResponseRootHorizontalMargin * 2f;
+
+            return Mathf.Clamp(availableWidth, ResponseRootMinWidth, ResponseRootMaxWidth);
+        }
+
+        private static Vector2 ResolveEmotionButtonSize(System.Collections.Generic.List<Button> buttons, float maxWidth)
+        {
+            var height = ResponseButtonMaxHeight;
+            for (var i = 0; i < buttons.Count; i++)
+            {
+                var rect = buttons[i] != null ? buttons[i].transform as RectTransform : null;
+                if (rect != null && rect.rect.width > 20f && rect.rect.height > 20f)
+                {
+                    height = Mathf.Clamp(rect.rect.height, ResponseButtonMinHeight, ResponseButtonMaxHeight);
+                    break;
+                }
+            }
+
+            return new Vector2(
+                Mathf.Clamp(maxWidth, ResponseButtonMinWidth, ResponseButtonMaxWidth),
+                height);
+        }
+
+        private void SetResponseButtonsInteractable(bool interactable)
+        {
+            var buttonRoot = responseRoot != null
+                ? responseRoot.transform
+                : responseGroup != null ? responseGroup.transform : null;
+            if (buttonRoot == null)
+            {
+                return;
+            }
+
+            var buttons = buttonRoot.GetComponentsInChildren<Button>(true);
+            for (var i = 0; i < buttons.Length; i++)
+            {
+                if (buttons[i] != null)
+                {
+                    buttons[i].interactable = interactable;
+                }
             }
         }
 
@@ -724,6 +886,8 @@ namespace TfgVrEkman.UI
                     label.text = ResolveEmotionDisplayName(emotions[i]);
                 }
             }
+
+            ApplyEmotionButtonLayout();
         }
 
         private static string ResolveEmotionDisplayName(string value)

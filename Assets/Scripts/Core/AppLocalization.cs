@@ -169,7 +169,7 @@ namespace TfgVrEkman
                 case "question.default.dominant_emotion": return "Dominant emotion right now";
                 case "question.default.fatigue": return "Fatigue level";
                 case "emotion.viewing_prompt": return "Look at the image and choose which emotion it conveys.";
-                case "emotion.countdown_prompt": return "The buttons will appear below the image in {0} s.";
+                case "emotion.countdown_prompt": return "You can answer in {0} s.";
                 case "emotion.response_prompt": return "Use the buttons below the image to answer.";
                 case "emotion.progress": return "IMAGE {0} OF {1}";
                 case "final.connection_error": return "Connection error";
@@ -302,7 +302,7 @@ namespace TfgVrEkman
                 case "question.default.dominant_emotion": return "Emoci\u00f3n dominante ahora mismo";
                 case "question.default.fatigue": return "Nivel de cansancio";
                 case "emotion.viewing_prompt": return "Mira la imagen y elige qu\u00e9 emoci\u00f3n te transmite.";
-                case "emotion.countdown_prompt": return "Los botones aparecer\u00e1n debajo de la imagen en {0} s.";
+                case "emotion.countdown_prompt": return "Podr\u00e1s responder en {0} s.";
                 case "emotion.response_prompt": return "Usa los botones debajo de la imagen para responder.";
                 case "emotion.progress": return "IMAGEN {0} DE {1}";
                 case "final.connection_error": return "Error de conexi\u00f3n";
@@ -435,7 +435,7 @@ namespace TfgVrEkman
                 case "question.default.dominant_emotion": return "Emoci\u00f3 dominant ara mateix";
                 case "question.default.fatigue": return "Nivell de cansament";
                 case "emotion.viewing_prompt": return "Mira la imatge i tria quina emoci\u00f3 et transmet.";
-                case "emotion.countdown_prompt": return "Els botons apareixeran sota la imatge en {0} s.";
+                case "emotion.countdown_prompt": return "Podr\u00e0s respondre en {0} s.";
                 case "emotion.response_prompt": return "Fes servir els botons de sota la imatge per respondre.";
                 case "emotion.progress": return "IMATGE {0} DE {1}";
                 case "final.connection_error": return "Error de connexi\u00f3";

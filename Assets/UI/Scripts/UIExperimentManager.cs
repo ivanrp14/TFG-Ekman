@@ -1351,7 +1351,8 @@ namespace TfgEkman.UI
             {
                 int row = index < 4 ? 0 : 1;
                 int column = index < 4 ? index : index - 4;
-                float x = column * 190f;
+                int rowCount = row == 0 ? 4 : 3;
+                float x = 410f + (column - (rowCount - 1) * 0.5f) * 190f;
                 float y = -row * 96f;
 
                 SelectableOptionButton option = CreateOptionButton(
@@ -1362,7 +1363,7 @@ namespace TfgEkman.UI
                     0,
                     true,
                     new Vector2(0f, 1f),
-                    new Vector2(0f, 1f),
+                    new Vector2(0.5f, 1f),
                     new Vector2(180f, 88f),
                     new Vector2(x, y),
                     HandleEmotionClicked);
