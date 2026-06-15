@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Text;
@@ -64,7 +64,7 @@ namespace TfgVrEkman.UI
             return new QuestionnaireRequest
             {
                 _form = _formMetadata,
-                comentari = freeNotes ?? string.Empty,
+                comment = freeNotes ?? string.Empty,
                 answers = new List<QuestionnaireAnswer>(_answers)
             };
         }
@@ -78,7 +78,8 @@ namespace TfgVrEkman.UI
                     name = definition.name ?? string.Empty,
                     title = definition.DisplayTitle ?? string.Empty,
                     version = definition.version ?? string.Empty,
-                    lang = definition.lang ?? string.Empty
+                    lang = definition.lang ?? string.Empty,
+                    moment = definition.moment ?? string.Empty
                 }
                 : null;
         }
@@ -90,13 +91,13 @@ namespace TfgVrEkman.UI
                 return;
             }
 
-            if (answer.response_time_ms <= 0 && answer.temps_reaccio_ms > 0)
+            if (answer.response_time_ms <= 0 && answer.reaction_time_ms > 0)
             {
-                answer.response_time_ms = answer.temps_reaccio_ms;
+                answer.response_time_ms = answer.reaction_time_ms;
             }
-            else if (answer.temps_reaccio_ms <= 0 && answer.response_time_ms > 0)
+            else if (answer.reaction_time_ms <= 0 && answer.response_time_ms > 0)
             {
-                answer.temps_reaccio_ms = answer.response_time_ms;
+                answer.reaction_time_ms = answer.response_time_ms;
             }
 
             _answers.Add(answer);
@@ -173,7 +174,7 @@ namespace TfgVrEkman.UI
                 CreateScaleStep("activacio", AppLocalization.T("question.default.activation"), defaultScaleMin, defaultScaleMax),
                 CreateScaleStep("valencia", AppLocalization.T("question.default.valence"), defaultScaleMin, defaultScaleMax),
                 CreateOptionStep(
-                    "emocio_dominant",
+                    "emotion_dominant",
                     AppLocalization.T("question.default.dominant_emotion"),
                     new[]
                     {
@@ -184,7 +185,7 @@ namespace TfgVrEkman.UI
                         AppLocalization.T("ui.emotion.disgust"),
                         AppLocalization.T("ui.emotion.fear")
                     },
-                    new[] { "neutre", "alegria", "tristesa", "ira", "fastig", "por" }),
+                    new[] { "neutral", "joy", "sadness", "anger", "disgust", "fear" }),
                 CreateScaleStep("cansament", AppLocalization.T("question.default.fatigue"), defaultScaleMin, defaultScaleMax)
             };
         }
@@ -273,6 +274,7 @@ namespace TfgVrEkman.UI
                     field = ResolveResponseField(question, index),
                     type = "word_list",
                     prompt = question.DisplayTitle,
+                    order = question.ResolvedOrder,
                     labels = labels,
                     values = values,
                     numericValues = numericValues
@@ -294,6 +296,7 @@ namespace TfgVrEkman.UI
                     field = ResolveResponseField(question, index),
                     type = "word_list",
                     prompt = question.DisplayTitle,
+                    order = question.ResolvedOrder,
                     labels = labelsFromDefinition,
                     values = labelsFromDefinition,
                     numericValues = numericValues
@@ -367,7 +370,7 @@ namespace TfgVrEkman.UI
                 type = fieldType,
                 prompt = field != null ? field.DisplayLabel : fieldName,
                 required = field != null && field.required,
-                order = field != null ? field.ordre : index + 1,
+                order = field != null ? field.ResolvedOrder : index + 1,
                 hasMin = config != null && Mathf.Abs(config.min) > Mathf.Epsilon,
                 hasMax = config != null && Mathf.Abs(config.max) > Mathf.Epsilon,
                 min = config != null ? config.min : 0f,
@@ -404,17 +407,17 @@ namespace TfgVrEkman.UI
 
         private static QuestionnaireDefinitionQuestion[] ResolveOrderedQuestions(QuestionnaireDefinitionQuestion[] questions)
         {
-            return SortByOrder(questions, question => question != null ? question.ordre : 0);
+            return SortByOrder(questions, question => question != null ? question.ResolvedOrder : 0);
         }
 
         private static QuestionnaireDefinitionField[] ResolveOrderedFields(QuestionnaireDefinitionField[] fields)
         {
-            return SortByOrder(fields, field => field != null ? field.ordre : 0);
+            return SortByOrder(fields, field => field != null ? field.ResolvedOrder : 0);
         }
 
         private static QuestionnaireDefinitionOption[] ResolveOrderedOptions(QuestionnaireDefinitionOption[] options)
         {
-            return SortByOrder(options, option => option != null ? option.ordre : 0);
+            return SortByOrder(options, option => option != null ? option.ResolvedOrder : 0);
         }
 
         private static T[] SortByOrder<T>(T[] items, Func<T, int> getOrder)
@@ -619,8 +622,8 @@ namespace TfgVrEkman.UI
                 label = step.prompt,
                 numeric_value = response.NumericValue,
                 response_time_ms = response.ReactionTimeMs,
-                temps_reaccio_ms = response.ReactionTimeMs,
-                ordre = step.order > 0 ? step.order : order
+                reaction_time_ms = response.ReactionTimeMs,
+                order = step.order > 0 ? step.order : order
             });
         }
 

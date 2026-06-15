@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.IO;
 using UnityEngine;
@@ -75,7 +75,7 @@ namespace TfgVrEkman
                     string.Format(
                         "trial_{0}_{1:000}_{2}.json",
                         SanitizeFileName(sessionId),
-                        result.ordre,
+                        result.trial_order,
                         DateTimeOffset.UtcNow.ToUnixTimeSeconds()),
                     result);
             }
@@ -86,7 +86,7 @@ namespace TfgVrEkman
             if (!string.IsNullOrEmpty(sessionId) && results != null)
             {
                 var payload = new BulkResultsRequest();
-                payload.respostes.AddRange(results);
+                payload.responses.AddRange(results);
                 WriteJson(
                     "bulk_" + SanitizeFileName(sessionId) + "_" + DateTimeOffset.UtcNow.ToUnixTimeSeconds() + ".json",
                     payload);

@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Globalization;
 using TMPro;
@@ -9,6 +9,10 @@ using UnityEngine;
 using UnityEngine.EventSystems;
 using UnityEngine.Events;
 using UnityEngine.UI;
+
+#if ENABLE_INPUT_SYSTEM
+using UnityEngine.InputSystem;
+#endif
 
 #if UNITY_EDITOR
 using UnityEditor;
@@ -52,6 +56,7 @@ public class QuestionnairePanelUI : MonoBehaviour
     private float _inputStepStartedAt;
     private bool _usingDefaultDynamicSteps = true;
     private bool _dynamicQuestionnaireActive;
+    private bool _lastSubmissionSkipped;
     private string _runtimeSessionId = string.Empty;
     private string _runtimeScenarioId = string.Empty;
     private string _runtimeParticipantCode = string.Empty;
@@ -130,11 +135,25 @@ public class QuestionnairePanelUI : MonoBehaviour
         UnbindInputEvents();
     }
 
+    private void Update()
+    {
+        if (!_dynamicQuestionnaireActive || !isActiveAndEnabled || !ResolveVisibilityRoot().activeInHierarchy)
+        {
+            return;
+        }
+
+        if (IsSkipQuestionnaireShortcutPressed())
+        {
+            SkipCurrentQuestionnaire();
+        }
+    }
+
     public void Show()
     {
         questionnairePanel?.ResetConfirmation();
         questionnairePanel?.ResetAnswers();
         _answerValuesByField.Clear();
+        _lastSubmissionSkipped = false;
         _dynamicQuestionnaireActive = true;
         SetVisible(true);
         StartDynamicQuestionnaire();
@@ -170,6 +189,13 @@ public class QuestionnairePanelUI : MonoBehaviour
     {
         PushCurrentInputValues();
         return questionnairePanel != null ? questionnairePanel.ConsumeSubmission() : new QuestionnaireRequest();
+    }
+
+    public bool ConsumeSkipSignal()
+    {
+        var skipped = _lastSubmissionSkipped;
+        _lastSubmissionSkipped = false;
+        return skipped;
     }
 
     public QuestionnaireRequest BuildRequest()
@@ -868,8 +894,8 @@ public class QuestionnairePanelUI : MonoBehaviour
             value = value,
             label = step.prompt,
             response_time_ms = responseTimeMs,
-            temps_reaccio_ms = responseTimeMs,
-            ordre = step.order > 0 ? step.order : _currentDynamicQuestionIndex + 1
+            reaction_time_ms = responseTimeMs,
+            order = step.order > 0 ? step.order : _currentDynamicQuestionIndex + 1
         });
 
         SetAnswerValue(step, value);
@@ -1186,10 +1212,29 @@ public class QuestionnairePanelUI : MonoBehaviour
             value = value,
             label = step.prompt,
             response_time_ms = 0,
-            temps_reaccio_ms = 0,
-            ordre = step.order > 0 ? step.order : _currentDynamicQuestionIndex + 1
+            reaction_time_ms = 0,
+            order = step.order > 0 ? step.order : _currentDynamicQuestionIndex + 1
         });
         SetAnswerValue(step, value);
+    }
+
+    private void RecordMissingHiddenAnswers()
+    {
+        if (_dynamicSteps == null)
+        {
+            return;
+        }
+
+        for (var i = 0; i < _dynamicSteps.Length; i++)
+        {
+            var step = _dynamicSteps[i];
+            if (!IsHiddenStep(step) || string.IsNullOrWhiteSpace(step.field) || _answerValuesByField.ContainsKey(step.field))
+            {
+                continue;
+            }
+
+            RecordHiddenAnswer(step);
+        }
     }
 
     private string ResolveHiddenValue(string field)
@@ -1562,6 +1607,37 @@ public class QuestionnairePanelUI : MonoBehaviour
         _dynamicQuestionnaireActive = false;
         questionnairePanel?.Confirm();
         onConfirm?.Invoke();
+    }
+
+    private void SkipCurrentQuestionnaire()
+    {
+        RecordMissingHiddenAnswers();
+        _lastSubmissionSkipped = true;
+        CompleteDynamicQuestionnaire();
+        Debug.Log("[QuestionnairePanelUI] Questionnaire skipped with hidden shortcut Ctrl+Shift+S.");
+    }
+
+    private static bool IsSkipQuestionnaireShortcutPressed()
+    {
+#if ENABLE_INPUT_SYSTEM
+        var keyboard = Keyboard.current;
+        if (keyboard != null)
+        {
+            var controlPressed = keyboard.leftCtrlKey.isPressed || keyboard.rightCtrlKey.isPressed;
+            var shiftPressed = keyboard.leftShiftKey.isPressed || keyboard.rightShiftKey.isPressed;
+            return keyboard.f8Key.wasPressedThisFrame ||
+                   (controlPressed && shiftPressed && keyboard.sKey.wasPressedThisFrame);
+        }
+#endif
+
+#if ENABLE_LEGACY_INPUT_MANAGER
+        var legacyControlPressed = UnityEngine.Input.GetKey(KeyCode.LeftControl) || UnityEngine.Input.GetKey(KeyCode.RightControl);
+        var legacyShiftPressed = UnityEngine.Input.GetKey(KeyCode.LeftShift) || UnityEngine.Input.GetKey(KeyCode.RightShift);
+        return UnityEngine.Input.GetKeyDown(KeyCode.F8) ||
+               (legacyControlPressed && legacyShiftPressed && UnityEngine.Input.GetKeyDown(KeyCode.S));
+#else
+        return false;
+#endif
     }
 
     private static TMP_Text CreateText(Transform parent, string name, int fontSize, TextAlignmentOptions alignment, FontStyles fontStyle)

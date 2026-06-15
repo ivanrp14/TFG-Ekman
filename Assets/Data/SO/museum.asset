@@ -1,4 +1,4 @@
-%YAML 1.1
+﻿%YAML 1.1
 %TAG !u! tag:unity3d.com,2011:
 --- !u!114 &11400000
 MonoBehaviour:
@@ -10,7 +10,7 @@ MonoBehaviour:
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 5485f7fafe523d84db8803c0df491ee2, type: 3}
-  m_Name: relaxat
+  m_Name: museum
   m_EditorClassIdentifier: Assembly-CSharp::TfgVrEkman.AppConfig
   BaseUrl: http://localhost:8000
   UnityToken: ed8d18254087dc6e12d3fb00f1da38fb272ceda41e2d07f63deefb8f275d835aaec3f8313655e9c5cbd22203f64b505e
@@ -19,6 +19,7 @@ MonoBehaviour:
   EnableApiDebugLogs: 1
   LogRequestBodies: 1
   LogResponseBodies: 1
+  ShowDebugOverlay: 1
   AutoStartOnPlay: 1
   SkipConnectionCheck: 0
   UseVrFlow: 1
@@ -27,9 +28,10 @@ MonoBehaviour:
   PostScenarioQuestionnaireDefinitionName: post_scenario_presence_v1
   RunInitialQuestionnaireOncePerSequence: 1
   FinalQuestionnaireDefinitionName: final_experiment_v1
-  Scenario: relaxed
+  Scenario: museum
   QuestionnaireDwellSeconds: 0.6
   TrialDwellSeconds: 0.8
   BlackScreenMs: 200
   InterTrialPauseMs: 250
   HandSampleIntervalMs: 100
+

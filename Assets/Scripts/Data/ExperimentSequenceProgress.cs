@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using UnityEngine;
 
@@ -664,15 +664,7 @@ namespace TfgVrEkman
 
             var normalized = scenario.Trim().ToLowerInvariant();
             switch (normalized)
-            {
-                case "museu":
-                    return "museum";
-                case "tensio":
-                case "tensi\u00f3":
-                    return "tension";
-                case "relaxat":
-                    return "relaxed";
-                case "ui":
+            {                case "ui":
                 case "museum":
                 case "tension":
                 case "relaxed":
@@ -757,3 +749,4 @@ namespace TfgVrEkman
         public long completed_at_unix;
     }
 }
+

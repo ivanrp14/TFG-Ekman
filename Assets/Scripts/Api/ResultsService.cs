@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
@@ -12,7 +12,7 @@ namespace TfgVrEkman.Api
         public IEnumerator UploadBulk(string sessionId, IList<TrialResult> results, Action<bool, string> onComplete)
         {
             var payload = new BulkResultsRequest();
-            payload.respostes.AddRange(results);
+            payload.responses.AddRange(results);
 
             var client = ResolveClient();
             if (client == null)

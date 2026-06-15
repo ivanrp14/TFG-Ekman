@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections;
 using UnityEngine;
 using UnityEngine.Networking;
@@ -9,7 +9,7 @@ namespace TfgVrEkman.Api
     {
         [SerializeField] private ApiClient apiClient;
 
-        public IEnumerator FetchByCode(string codi, Action<bool, ScenarioOrderByCodeResponse, string> onComplete)
+        public IEnumerator FetchByCode(string code, Action<bool, ScenarioOrderByCodeResponse, string> onComplete)
         {
             var client = ResolveClient();
             if (client == null)
@@ -18,13 +18,13 @@ namespace TfgVrEkman.Api
                 yield break;
             }
 
-            if (string.IsNullOrWhiteSpace(codi))
+            if (string.IsNullOrWhiteSpace(code))
             {
                 onComplete?.Invoke(false, null, AppLocalization.T("error.empty_participant_code"));
                 yield break;
             }
 
-            var requestedCode = codi.Trim();
+            var requestedCode = code.Trim();
             ApiRequestResult result = null;
             yield return client.Get(
                 "/scenario-orders/by-code/" + UnityWebRequest.EscapeURL(requestedCode),
@@ -38,7 +38,7 @@ namespace TfgVrEkman.Api
                 order.Normalize(requestedCode);
 
                 if (!string.IsNullOrWhiteSpace(order.ParticipantId) &&
-                    !string.IsNullOrWhiteSpace(order.codi) &&
+                    !string.IsNullOrWhiteSpace(order.code) &&
                     order.ResolvedOrder.Length > 0)
                 {
                     onComplete?.Invoke(true, order, string.Empty);

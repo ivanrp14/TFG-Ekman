@@ -1,4 +1,4 @@
-using System.Collections;
+﻿using System.Collections;
 using System.Collections.Generic;
 using TfgVrEkman.Api;
 using TfgVrEkman.UI;
@@ -10,6 +10,14 @@ namespace TfgVrEkman.Experiment
 {
     public sealed class SessionFlow : MonoBehaviour
     {
+        private const string PreExperimentMoment = "before_experiment";
+        private const string PostScenarioMoment = "after_scenario";
+        private const string FinalExperimentMoment = "after_experiment";
+        private const string ScenarioReadyTitleKey = "ui.scenario_ready.title";
+        private const string ScenarioReadyDescriptionKey = "ui.scenario_ready.description";
+        private const string ScenarioReadyCalloutTitleKey = "ui.scenario_ready.callout_title";
+        private const string ScenarioReadyCalloutBodyKey = "ui.scenario_ready.callout_body";
+
         [Header("Scene refs")]
         public SessionApiClient Api;
         public QuestionnairePanelUI Questionnaire;
@@ -38,6 +46,9 @@ namespace TfgVrEkman.Experiment
         [Header("VR helpers")]
         [SerializeField] private HandTrackingManager handTrackingManager;
         [SerializeField] private TeleportManager teleportManager;
+        [SerializeField] private XRFeatureToggleController xrFeatureToggleController;
+        [SerializeField] private bool disableMovementInVrScenes = true;
+        [SerializeField] private bool disableMovementDuringUi = true;
         [SerializeField] private TrialRecorder trialRecorder;
         [SerializeField] private AppConfig config;
 
@@ -47,8 +58,11 @@ namespace TfgVrEkman.Experiment
         private ParticipantResponse _participant;
         private SessionResponse _session;
         private readonly List<TrialResult> _sessionResults = new List<TrialResult>();
+        private readonly List<Behaviour> _uiMovementLockTargets = new List<Behaviour>();
+        private readonly Dictionary<Behaviour, bool> _uiMovementLockPreviousStates = new Dictionary<Behaviour, bool>();
         private Coroutine _loadingRoutine;
         private bool _leavingForMenu;
+        private bool _uiMovementLockActive;
 
         public SessionPhase CurrentPhase { get; private set; } = SessionPhase.Connection;
 
@@ -59,7 +73,7 @@ namespace TfgVrEkman.Experiment
 
         public string CurrentParticipantCode
         {
-            get { return _participant != null ? _participant.codi : string.Empty; }
+            get { return _participant != null ? _participant.code : string.Empty; }
         }
 
         public string CurrentSessionId
@@ -107,6 +121,7 @@ namespace TfgVrEkman.Experiment
         private IEnumerator RunMainLoop()
         {
             ResolveDependencies();
+            SetUiMovementLocked(true);
 
             if (ShouldRunPendingFinalQuestionnaireInUi())
             {
@@ -132,6 +147,7 @@ namespace TfgVrEkman.Experiment
                 yield return RunBriefingPhase();
                 yield return RunSessionCreationPhase();
                 yield return RunInitialQuestionnairePhase();
+                yield return RunScenarioReadyPhase();
                 yield return RunExperimentPhase();
                 yield return RunUploadPhase();
                 yield return RunPostScenarioQuestionnairePhase();
@@ -197,13 +213,42 @@ namespace TfgVrEkman.Experiment
         private IEnumerator RunBriefingPhase()
         {
             SetPhase(SessionPhase.Briefing);
+            yield return WaitForBriefingContinue(false);
+        }
 
+        private IEnumerator RunScenarioReadyPhase()
+        {
+            SetPhase(SessionPhase.Briefing);
+            yield return WaitForBriefingContinue(true);
+        }
+
+        private IEnumerator WaitForBriefingContinue(bool useScenarioReadyContent)
+        {
             if (briefingPanel != null)
             {
+                BriefingPanel.ContentSnapshot previousContent = null;
+                if (useScenarioReadyContent)
+                {
+                    previousContent = briefingPanel.CaptureContent();
+                    briefingPanel.SetLocalizedContent(
+                        ScenarioReadyTitleKey,
+                        ScenarioReadyDescriptionKey,
+                        ScenarioReadyCalloutTitleKey,
+                        ScenarioReadyCalloutBodyKey,
+                        "ui.button.continue");
+                }
+
+                SetUiMovementLocked(true);
                 briefingPanel.Show();
                 yield return new WaitUntil(() => briefingPanel.HasReadySignal);
                 briefingPanel.ConsumeReady();
                 briefingPanel.Hide();
+                SetUiMovementLocked(false);
+
+                if (useScenarioReadyContent)
+                {
+                    briefingPanel.RestoreContent(previousContent);
+                }
             }
             else
             {
@@ -262,7 +307,7 @@ namespace TfgVrEkman.Experiment
 
                     if (!preloadOk)
                     {
-                        Debug.LogError("[SessionFlow] Error en precarregar les imatges: " + preloadError);
+                        Debug.LogError("[SessionFlow] Error en precarregar les images: " + preloadError);
                         HideLoading();
                         yield return WaitForRetry(AppLocalization.T("error.images"), preloadError);
                         continue;
@@ -290,51 +335,44 @@ namespace TfgVrEkman.Experiment
             }
 
             yield return FetchPresentAndSendQuestionnaire(
-                GetPreExperimentQuestionnaireDefinitionName(),
-                "pre_experiment",
+                PreExperimentMoment,
+                PreExperimentMoment,
                 true);
         }
 
         private IEnumerator RunPostScenarioQuestionnairePhase()
         {
-            var definitionName = GetPostScenarioQuestionnaireDefinitionName();
-            if (string.IsNullOrWhiteSpace(definitionName))
-            {
-                yield break;
-            }
-
             SetPhase(SessionPhase.Questionnaire);
             yield return FetchPresentAndSendQuestionnaire(
-                definitionName,
-                "post_scenario",
+                PostScenarioMoment,
+                PostScenarioMoment,
                 false);
         }
 
         private IEnumerator RunFinalExperimentQuestionnairePhase()
         {
-            var definitionName = GetFinalQuestionnaireDefinitionName();
-            if (string.IsNullOrWhiteSpace(definitionName) || !ShouldRunFinalQuestionnaire())
+            if (!ShouldRunFinalQuestionnaire())
             {
                 yield break;
             }
 
             SetPhase(SessionPhase.Questionnaire);
             yield return FetchPresentAndSendQuestionnaire(
-                definitionName,
-                "final_experiment",
+                FinalExperimentMoment,
+                FinalExperimentMoment,
                 false);
         }
 
         private IEnumerator FetchPresentAndSendQuestionnaire(
-            string definitionName,
+            string moment,
             string backupKind,
             bool markSequenceQuestionnaireCompleted)
         {
             while (true)
             {
-                var definitionOk = false;
-                var definitionError = string.Empty;
-                QuestionnaireDefinitionResponse definition = null;
+                var definitionsOk = false;
+                var definitionsError = string.Empty;
+                QuestionnaireDefinitionResponse[] definitions = null;
 
                 if (questionnaireService == null)
                 {
@@ -343,37 +381,50 @@ namespace TfgVrEkman.Experiment
                 }
 
                 ShowLoading(AppLocalization.T("loading.questionnaire"));
-                if (!string.IsNullOrWhiteSpace(definitionName))
+                yield return questionnaireService.FetchDefinitionsByMoment(moment, GetFormScenarioId(), (ok, response, message) =>
                 {
-                    yield return questionnaireService.FetchDefinitionByName(definitionName, (ok, response, message) =>
-                    {
-                        definitionOk = ok;
-                        definition = response;
-                        definitionError = message;
-                    });
-                }
-                else
-                {
-                    yield return questionnaireService.FetchDefinition(GetScenario(), (ok, response, message) =>
-                    {
-                        definitionOk = ok;
-                        definition = response;
-                        definitionError = message;
-                    });
-                }
+                    definitionsOk = ok;
+                    definitions = response;
+                    definitionsError = message;
+                });
                 HideLoading();
 
-                if (definitionOk && definition != null)
+                if (definitionsOk && (definitions == null || definitions.Length == 0))
                 {
-                    yield return PresentAndSendQuestionnaire(
-                        definition,
-                        backupKind,
-                        markSequenceQuestionnaireCompleted);
+                    Debug.Log("[SessionFlow] No form configured for moment '" + moment + "'. Skipping questionnaire phase.");
+                    if (markSequenceQuestionnaireCompleted)
+                    {
+                        ExperimentSequenceProgress.MarkQuestionnaireCompleted(string.Empty);
+                    }
+
+                    yield break;
+                }
+
+                if (definitionsOk)
+                {
+                    for (var i = 0; i < definitions.Length; i++)
+                    {
+                        if (definitions[i] == null)
+                        {
+                            continue;
+                        }
+
+                        yield return PresentAndSendQuestionnaire(
+                            definitions[i],
+                            backupKind,
+                            false);
+                    }
+
+                    if (markSequenceQuestionnaireCompleted && ExperimentSequenceProgress.IsSequenceActive)
+                    {
+                        ExperimentSequenceProgress.MarkQuestionnaireCompleted(CurrentSessionId);
+                    }
+
                     yield break;
                 }
 
                 HideLoading();
-                yield return WaitForRetry(AppLocalization.T("error.questionnaire_load"), definitionError);
+                yield return WaitForRetry(AppLocalization.T("error.questionnaire_load"), definitionsError);
             }
         }
 
@@ -383,6 +434,8 @@ namespace TfgVrEkman.Experiment
             bool markSequenceQuestionnaireCompleted)
         {
             QuestionnaireRequest request;
+            var skipped = false;
+            SetUiMovementLocked(true);
             if (questionnairePanel != null)
             {
                 questionnairePanel.SetRuntimeContext(
@@ -393,11 +446,23 @@ namespace TfgVrEkman.Experiment
                 questionnairePanel.Show();
                 yield return new WaitUntil(() => questionnairePanel.HasConfirmed);
                 request = questionnairePanel.ConsumeSubmission();
+                skipped = questionnairePanel.ConsumeSkipSignal();
                 questionnairePanel.Hide();
             }
             else
             {
                 request = new QuestionnaireRequest();
+            }
+            SetUiMovementLocked(false);
+
+            if (skipped)
+            {
+                Debug.Log("[SessionFlow] Skipped form '" +
+                          (definition != null ? definition.name : string.Empty) +
+                          "' for moment '" +
+                          (definition != null ? definition.moment : string.Empty) +
+                          "'.");
+                yield break;
             }
 
             LocalStorage.SaveQuestionnaire(CurrentSessionId, request, backupKind);
@@ -441,6 +506,7 @@ namespace TfgVrEkman.Experiment
         private IEnumerator RunExperimentPhase()
         {
             SetPhase(SessionPhase.Experiment);
+            SetUiMovementLocked(false);
             HideLoading();
 
             var images = _session != null ? _session.OrderedImages : null;
@@ -470,10 +536,10 @@ namespace TfgVrEkman.Experiment
                 yield return new WaitForSecondsRealtime(blackScreenSeconds);
             }
 
-            var texture = imageService != null ? imageService.GetCached(image.imatge_id) : null;
+            var texture = imageService != null ? imageService.GetCached(image.image_id) : null;
             if (texture == null)
             {
-                Debug.LogWarning("[SessionFlow] Cached texture missing for image " + image.imatge_id + ". Continuing without per-image loading screen.");
+                Debug.LogWarning("[SessionFlow] Cached texture missing for image " + image.image_id + ". Continuing without per-image loading screen.");
             }
 
             trialPanel?.BeginTrial(image, texture, order, totalImages);
@@ -514,23 +580,23 @@ namespace TfgVrEkman.Experiment
 
             var result = new TrialResult
             {
-                imatge_id = image.imatge_id,
-                ordre = order,
-                emocio_correcta = image.emocio,
-                emocio_resposta = trialPanel != null && !string.IsNullOrEmpty(trialPanel.SelectedEmotion) ? trialPanel.SelectedEmotion : image.emocio,
-                temps_reaccio_ms = trialPanel != null ? trialPanel.LastReactionTimeMs : 0,
-                trajectoria_ma = HandSampler != null ? HandSampler.Consume() : new List<Vec3Sample>(),
+                image_id = image.image_id,
+                trial_order = order,
+                ground_truth = image.emotion,
+                response_emotion = trialPanel != null && !string.IsNullOrEmpty(trialPanel.SelectedEmotion) ? trialPanel.SelectedEmotion : image.emotion,
+                reaction_time_ms = trialPanel != null ? trialPanel.LastReactionTimeMs : 0,
+                hand_trajectory = HandSampler != null ? HandSampler.Consume() : new List<Vec3Sample>(),
                 face_tracking = FaceProvider != null ? FaceProvider.EndTrial() : new Dictionary<string, float>()
             };
 
-            result.correcta = string.Equals(result.emocio_correcta, result.emocio_resposta, System.StringComparison.OrdinalIgnoreCase);
+            result.is_correct = string.Equals(result.ground_truth, result.response_emotion, System.StringComparison.OrdinalIgnoreCase);
 
             trialRecorder?.RecordTrial(result);
             _sessionResults.Add(result);
 
             if (trialPanel != null)
             {
-                trialPanel.ShowFeedback(result.emocio_resposta, result.correcta);
+                trialPanel.ShowFeedback(result.response_emotion, result.is_correct);
             }
 
             handTrackingManager?.TriggerConfirmHaptics();
@@ -648,7 +714,7 @@ namespace TfgVrEkman.Experiment
             }
             else
             {
-                Debug.LogWarning("[SessionFlow] finalPanel no està configurat; es reintenta automàticament.");
+                Debug.LogWarning("[SessionFlow] finalPanel no estÃ  configurat; es reintenta automÃ ticament.");
                 yield return new WaitForSecondsRealtime(1f);
             }
         }
@@ -689,7 +755,7 @@ namespace TfgVrEkman.Experiment
             _participant = new ParticipantResponse
             {
                 participant_id = participantId,
-                codi = participantCode
+                code = participantCode
             };
             LocalStorage.SaveRuntimeState(BuildRuntimeState(SessionPhase.Registration));
             return true;
@@ -700,7 +766,7 @@ namespace TfgVrEkman.Experiment
             return new SessionRuntimeState
             {
                 participant_id = CurrentParticipantId,
-                participant_code = _participant != null ? _participant.codi : string.Empty,
+                participant_code = _participant != null ? _participant.code : string.Empty,
                 session_id = CurrentSessionId,
                 phase = phase.ToString(),
                 saved_at_unix = System.DateTimeOffset.UtcNow.ToUnixTimeSeconds()
@@ -789,6 +855,16 @@ namespace TfgVrEkman.Experiment
                 teleportManager = GetComponentInChildren<TeleportManager>(true);
             }
 
+            if (xrFeatureToggleController == null)
+            {
+                xrFeatureToggleController = GetComponentInChildren<XRFeatureToggleController>(true);
+            }
+
+            if (xrFeatureToggleController == null)
+            {
+                xrFeatureToggleController = FindAnyObjectByType<XRFeatureToggleController>(FindObjectsInactive.Include);
+            }
+
             if (trialRecorder == null)
             {
                 trialRecorder = GetComponent<TrialRecorder>();
@@ -827,6 +903,127 @@ namespace TfgVrEkman.Experiment
             trialPanel?.Hide();
             finalPanel?.Hide();
             HideLoading();
+        }
+
+        private void SetUiMovementLocked(bool locked)
+        {
+            if (!disableMovementDuringUi && !disableMovementInVrScenes)
+            {
+                return;
+            }
+
+            var shouldLock = locked || disableMovementInVrScenes;
+
+            if (xrFeatureToggleController == null)
+            {
+                xrFeatureToggleController = FindAnyObjectByType<XRFeatureToggleController>(FindObjectsInactive.Include);
+            }
+
+            if (xrFeatureToggleController != null)
+            {
+                xrFeatureToggleController.SetMovementEnabled(!shouldLock);
+                xrFeatureToggleController.SetTeleportEnabled(!shouldLock);
+            }
+
+            if (shouldLock)
+            {
+                LockDetectedMovementBehaviours();
+                return;
+            }
+
+            RestoreDetectedMovementBehaviours();
+        }
+
+        private void LockDetectedMovementBehaviours()
+        {
+            if (_uiMovementLockActive)
+            {
+                return;
+            }
+
+            _uiMovementLockActive = true;
+            _uiMovementLockTargets.Clear();
+            _uiMovementLockPreviousStates.Clear();
+
+            var behaviours = FindObjectsByType<Behaviour>(FindObjectsInactive.Include);
+            for (var index = 0; index < behaviours.Length; index++)
+            {
+                var behaviour = behaviours[index];
+                if (behaviour == null || behaviour == this || !IsMovementBehaviour(behaviour))
+                {
+                    continue;
+                }
+
+                _uiMovementLockTargets.Add(behaviour);
+                _uiMovementLockPreviousStates[behaviour] = behaviour.enabled;
+                behaviour.enabled = false;
+            }
+        }
+
+        private void RestoreDetectedMovementBehaviours()
+        {
+            if (!_uiMovementLockActive)
+            {
+                return;
+            }
+
+            for (var index = 0; index < _uiMovementLockTargets.Count; index++)
+            {
+                var behaviour = _uiMovementLockTargets[index];
+                if (behaviour != null && _uiMovementLockPreviousStates.TryGetValue(behaviour, out var wasEnabled))
+                {
+                    behaviour.enabled = wasEnabled;
+                }
+            }
+
+            _uiMovementLockTargets.Clear();
+            _uiMovementLockPreviousStates.Clear();
+            _uiMovementLockActive = false;
+        }
+
+        private static bool IsMovementBehaviour(Behaviour behaviour)
+        {
+            var type = behaviour.GetType();
+            var signature = type.Name + " " + type.FullName + " " + GetTransformPath(behaviour.transform);
+            return Contains(signature, "continuousmove") ||
+                   Contains(signature, "continuous move") ||
+                   Contains(signature, "dynamicmove") ||
+                   Contains(signature, "dynamic move") ||
+                   Contains(signature, "moveprovider") ||
+                   Contains(signature, "move provider") ||
+                   Contains(signature, "continuous turn") ||
+                   Contains(signature, "continuousturn") ||
+                   Contains(signature, "snapturn") ||
+                   Contains(signature, "snap turn") ||
+                   Contains(signature, "turnprovider") ||
+                   Contains(signature, "turn provider") ||
+                   Contains(signature, "grabmove") ||
+                   Contains(signature, "grab move") ||
+                   Contains(signature, "teleportationprovider") ||
+                   Contains(signature, "teleportation provider");
+        }
+
+        private static string GetTransformPath(Transform transform)
+        {
+            if (transform == null)
+            {
+                return string.Empty;
+            }
+
+            var path = transform.name;
+            while (transform.parent != null)
+            {
+                transform = transform.parent;
+                path = transform.name + "/" + path;
+            }
+
+            return path;
+        }
+
+        private static bool Contains(string value, string pattern)
+        {
+            return !string.IsNullOrEmpty(value) &&
+                   value.IndexOf(pattern, System.StringComparison.OrdinalIgnoreCase) >= 0;
         }
 
         private void SetPhase(SessionPhase phase)
@@ -978,21 +1175,6 @@ namespace TfgVrEkman.Experiment
                    ExperimentSequenceProgress.IsQuestionnaireCompleted;
         }
 
-        private string GetPreExperimentQuestionnaireDefinitionName()
-        {
-            return config != null ? config.PreExperimentFormName : "pre_experiment_v1";
-        }
-
-        private string GetPostScenarioQuestionnaireDefinitionName()
-        {
-            return config != null ? config.PostScenarioFormName : "post_scenario_presence_v1";
-        }
-
-        private string GetFinalQuestionnaireDefinitionName()
-        {
-            return config != null ? config.FinalExperimentFormName : "final_experiment_v1";
-        }
-
         private bool ShouldRunPendingFinalQuestionnaireInUi()
         {
             return ExperimentSequenceProgress.IsSequenceActive &&
@@ -1014,8 +1196,7 @@ namespace TfgVrEkman.Experiment
             _session = new SessionResponse
             {
                 session_id = sessionId,
-                scenario = "ui",
-                escenari = "ui"
+                scenario = "ui"
             };
 
             yield return RunFinalExperimentQuestionnairePhase();
@@ -1072,27 +1253,23 @@ namespace TfgVrEkman.Experiment
         private string GetFormScenarioId()
         {
             var scenario = GetScenario();
-            if (string.Equals(scenario, "museum", System.StringComparison.OrdinalIgnoreCase) ||
-                string.Equals(scenario, "museu", System.StringComparison.OrdinalIgnoreCase))
+            if (string.Equals(scenario, "museum", System.StringComparison.OrdinalIgnoreCase))
             {
                 return "museum";
             }
 
-            if (string.Equals(scenario, "relaxed", System.StringComparison.OrdinalIgnoreCase) ||
-                string.Equals(scenario, "relaxat", System.StringComparison.OrdinalIgnoreCase))
+            if (string.Equals(scenario, "relaxed", System.StringComparison.OrdinalIgnoreCase))
             {
                 return "relaxed";
             }
 
-            if (string.Equals(scenario, "tension", System.StringComparison.OrdinalIgnoreCase) ||
-                string.Equals(scenario, "tensio", System.StringComparison.OrdinalIgnoreCase))
+            if (string.Equals(scenario, "tension", System.StringComparison.OrdinalIgnoreCase))
             {
                 return "tension";
             }
 
             return string.IsNullOrWhiteSpace(scenario) ? "ui" : scenario;
         }
-
         private bool ShouldRunFinalQuestionnaire()
         {
             if (!ExperimentSequenceProgress.IsSequenceActive)
@@ -1120,7 +1297,7 @@ namespace TfgVrEkman.Experiment
             var correctCount = 0;
             for (var i = 0; i < results.Count; i++)
             {
-                if (results[i] != null && results[i].correcta)
+                if (results[i] != null && results[i].is_correct)
                 {
                     correctCount++;
                 }
@@ -1130,3 +1307,6 @@ namespace TfgVrEkman.Experiment
         }
     }
 }
+
+
+

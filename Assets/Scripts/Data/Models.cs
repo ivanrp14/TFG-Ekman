@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 
 namespace TfgVrEkman
@@ -19,13 +19,12 @@ namespace TfgVrEkman
     [Serializable]
     public class ParticipantRequest
     {
-        public string codi;
-        [NonSerialized]
-        public int edat;
-        public string genere;
-        public string origen;
+        public string code;
+        public int age;
+        public string gender;
+        public string origin;
         public string exp_vr;
-        public int exp_vr_hores;
+        public int vr_hours;
     }
 
     [Serializable]
@@ -33,7 +32,7 @@ namespace TfgVrEkman
     {
         public string id;
         public string participant_id;
-        public string codi;
+        public string code;
 
         public string ParticipantId
         {
@@ -52,10 +51,10 @@ namespace TfgVrEkman
     [Serializable]
     public class ImageData
     {
-        public string imatge_id;
-        public string emocio;
+        public string image_id;
+        public string emotion;
         public string url;
-        public int ordre;
+        public int order;
     }
 
     [Serializable]
@@ -63,20 +62,13 @@ namespace TfgVrEkman
     {
         public string session_id;
         public string scenario;
-        public string escenari;
-        public ImageData[] ordre_imatges;
-        public ImageData[] imatges;
+        public ImageData[] images;
 
         public ImageData[] OrderedImages
         {
             get
             {
-                if (ordre_imatges != null && ordre_imatges.Length > 0)
-                {
-                    return ordre_imatges;
-                }
-
-                return imatges ?? Array.Empty<ImageData>();
+                return images ?? Array.Empty<ImageData>();
             }
         }
     }
@@ -85,7 +77,7 @@ namespace TfgVrEkman
     public class QuestionnaireRequest
     {
         public QuestionnaireFormMetadata _form;
-        public string comentari = string.Empty;
+        public string comment = string.Empty;
         public List<QuestionnaireAnswer> answers = new List<QuestionnaireAnswer>();
     }
 
@@ -100,8 +92,8 @@ namespace TfgVrEkman
         public string label;
         public int numeric_value;
         public int response_time_ms;
-        public int temps_reaccio_ms;
-        public int ordre;
+        public int reaction_time_ms;
+        public int order;
     }
 
     [Serializable]
@@ -112,6 +104,7 @@ namespace TfgVrEkman
         public string title;
         public string version;
         public string lang;
+        public string moment;
     }
 
     [Serializable]
@@ -121,14 +114,12 @@ namespace TfgVrEkman
         public string name;
         public string id;
         public string title;
-        public string titol;
         public string version;
         public string lang;
         public string description;
         public string moment;
         public QuestionnaireDefinitionField[] fields;
         public QuestionnaireDefinitionQuestion[] questions;
-        public QuestionnaireDefinitionQuestion[] preguntes;
         public QuestionnaireDefinitionQuestion[] items;
 
         public string DefinitionId
@@ -138,7 +129,7 @@ namespace TfgVrEkman
 
         public string DisplayTitle
         {
-            get { return !string.IsNullOrEmpty(title) ? title : titol; }
+            get { return title; }
         }
 
         public QuestionnaireDefinitionField[] ResolvedFields
@@ -154,12 +145,6 @@ namespace TfgVrEkman
                 {
                     return questions;
                 }
-
-                if (preguntes != null && preguntes.Length > 0)
-                {
-                    return preguntes;
-                }
-
                 return items ?? Array.Empty<QuestionnaireDefinitionQuestion>();
             }
         }
@@ -171,10 +156,16 @@ namespace TfgVrEkman
         public string field;
         public string label;
         public string type;
+        public int order;
         public int ordre;
         public bool required;
         public QuestionnaireDefinitionOption[] options;
         public QuestionnaireDefinitionFieldConfig config;
+
+        public int ResolvedOrder
+        {
+            get { return order > 0 ? order : ordre; }
+        }
 
         public string DisplayLabel
         {
@@ -213,16 +204,20 @@ namespace TfgVrEkman
         public string field;
         public string response_key;
         public string title;
-        public string titol;
         public string prompt;
         public string text;
+        public int order;
         public int ordre;
         public int min_value = 1;
         public int max_value = 5;
         public QuestionnaireDefinitionOption[] options;
-        public QuestionnaireDefinitionOption[] opcions;
         public string[] button_labels;
         public string[] labels;
+
+        public int ResolvedOrder
+        {
+            get { return order > 0 ? order : ordre; }
+        }
 
         public string QuestionId
         {
@@ -255,12 +250,6 @@ namespace TfgVrEkman
                 {
                     return title;
                 }
-
-                if (!string.IsNullOrEmpty(titol))
-                {
-                    return titol;
-                }
-
                 if (!string.IsNullOrEmpty(prompt))
                 {
                     return prompt;
@@ -279,7 +268,7 @@ namespace TfgVrEkman
                     return options;
                 }
 
-                return opcions ?? Array.Empty<QuestionnaireDefinitionOption>();
+                return Array.Empty<QuestionnaireDefinitionOption>();
             }
         }
 
@@ -304,8 +293,13 @@ namespace TfgVrEkman
         public string text;
         public string value;
         public int numeric_value;
-        public int valor;
+        public int order;
         public int ordre;
+
+        public int ResolvedOrder
+        {
+            get { return order > 0 ? order : ordre; }
+        }
 
         public string DisplayLabel
         {
@@ -332,7 +326,7 @@ namespace TfgVrEkman
 
         public int NumericValue
         {
-            get { return numeric_value != 0 ? numeric_value : valor; }
+            get { return numeric_value; }
         }
     }
 
@@ -348,20 +342,20 @@ namespace TfgVrEkman
     [Serializable]
     public class TrialResult
     {
-        public string imatge_id;
-        public int ordre;
-        public string emocio_correcta;
-        public string emocio_resposta;
-        public int temps_reaccio_ms;
-        public List<Vec3Sample> trajectoria_ma = new List<Vec3Sample>();
+        public string image_id;
+        public int trial_order;
+        public string ground_truth;
+        public string response_emotion;
+        public int reaction_time_ms;
+        public List<Vec3Sample> hand_trajectory = new List<Vec3Sample>();
         public Dictionary<string, float> face_tracking = new Dictionary<string, float>();
-        public bool correcta;
+        public bool is_correct;
     }
 
     [Serializable]
     public class BulkResultsRequest
     {
-        public List<TrialResult> respostes = new List<TrialResult>();
+        public List<TrialResult> responses = new List<TrialResult>();
     }
 
     [Serializable]
@@ -376,7 +370,7 @@ namespace TfgVrEkman
     {
         public string id;
         public string participant_id;
-        public string codi;
+        public string code;
         public string header;
         public string[] order;
 
@@ -404,9 +398,9 @@ namespace TfgVrEkman
 
         public void Normalize(string requestedCode)
         {
-            if (string.IsNullOrWhiteSpace(codi))
+            if (string.IsNullOrWhiteSpace(code))
             {
-                codi = requestedCode;
+                code = requestedCode;
             }
 
             var resolvedOrder = ResolvedOrder;
@@ -490,14 +484,10 @@ namespace TfgVrEkman
 
             switch (value.Trim().ToLowerInvariant())
             {
-                case "museu":
                 case "museum":
                     return "museum";
-                case "tensio":
-                case "tensi\u00f3":
                 case "tension":
                     return "tension";
-                case "relaxat":
                 case "relaxed":
                     return "relaxed";
                 default:
@@ -525,3 +515,6 @@ namespace TfgVrEkman
         public long saved_at_unix;
     }
 }
+
+
+

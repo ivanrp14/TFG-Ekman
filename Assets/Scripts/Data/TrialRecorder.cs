@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using UnityEngine;
 
@@ -22,7 +22,7 @@ namespace TfgVrEkman
                 var correctCount = 0;
                 for (var i = 0; i < _results.Count; i++)
                 {
-                    if (_results[i].correcta)
+                    if (_results[i].is_correct)
                     {
                         correctCount++;
                     }
@@ -45,9 +45,9 @@ namespace TfgVrEkman
 
             foreach (var image in orderedImages)
             {
-                if (image != null && !string.IsNullOrEmpty(image.imatge_id))
+                if (image != null && !string.IsNullOrEmpty(image.image_id))
                 {
-                    _imageIndex[image.imatge_id] = image;
+                    _imageIndex[image.image_id] = image;
                 }
             }
         }
@@ -59,16 +59,16 @@ namespace TfgVrEkman
                 return;
             }
 
-            if (string.IsNullOrEmpty(trialResult.emocio_correcta) &&
-                !string.IsNullOrEmpty(trialResult.imatge_id) &&
-                _imageIndex.TryGetValue(trialResult.imatge_id, out var image))
+            if (string.IsNullOrEmpty(trialResult.ground_truth) &&
+                !string.IsNullOrEmpty(trialResult.image_id) &&
+                _imageIndex.TryGetValue(trialResult.image_id, out var image))
             {
-                trialResult.emocio_correcta = image.emocio;
+                trialResult.ground_truth = image.emotion;
             }
 
-            trialResult.correcta = string.Equals(
-                trialResult.emocio_correcta,
-                trialResult.emocio_resposta,
+            trialResult.is_correct = string.Equals(
+                trialResult.ground_truth,
+                trialResult.response_emotion,
                 StringComparison.OrdinalIgnoreCase);
 
             _results.Add(trialResult);

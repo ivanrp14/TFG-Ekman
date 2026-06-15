@@ -153,6 +153,12 @@ namespace TfgVrEkman
                 case "error.missing_unity_token": return "Error saving form: the Unity token is missing.";
                 case "error.empty_participant_code": return "Enter the participant code.";
                 case "error.participant_unresolved": return "The participant code has not been validated in the menu.";
+                case "error.http_unauthorized": return "Authentication failed. Check the Unity token.";
+                case "error.http_not_found": return "The requested resource was not found.";
+                case "error.http_conflict": return "The request conflicts with existing data.";
+                case "error.http_validation": return "The request data is not valid.";
+                case "error.http_server": return "Server error. Try again in a moment.";
+                case "error.http_status": return "HTTP error {0}.";
                 case "error.request_retries_failed": return "The request failed after retries: {0}";
                 case "error.texture_retries_failed": return "The texture request failed after retries: {0}";
                 case "question.progress": return "QUESTION {0} OF {1}";
@@ -183,6 +189,7 @@ namespace TfgVrEkman
                 case "clipboard.participant_code": return "participant code";
                 case "clipboard.participant_id": return "participant id";
                 case "clipboard.session_id": return "session id";
+                case "clipboard.hide": return "Hide";
                 case "ui.step.instructions": return "Instructions";
                 case "ui.step.self": return "Self-assessment";
                 case "ui.step.emotions": return "Emotions";
@@ -191,6 +198,10 @@ namespace TfgVrEkman
                 case "ui.instructions.description": return "In this experiment you will answer a short set of questions about how you feel and identify emotions in face images.";
                 case "ui.instructions.callout_title": return "Important";
                 case "ui.instructions.callout_body": return "* There are no right or wrong answers.\n* Answer honestly.\n* There is no time limit.\n* Your answers are confidential.";
+                case "ui.scenario_ready.title": return "Take a moment to settle in";
+                case "ui.scenario_ready.description": return "Read the scene text and look around the environment before the first image appears.";
+                case "ui.scenario_ready.callout_title": return "When you are ready";
+                case "ui.scenario_ready.callout_body": return "Press Continue to start the countdown. Movement is paused while this panel is open.";
                 case "ui.button.start": return "Start";
                 case "ui.button.previous": return "Previous";
                 case "ui.button.continue": return "Continue";
@@ -286,6 +297,12 @@ namespace TfgVrEkman
                 case "error.missing_unity_token": return "Error al guardar el formulario: falta el token de Unity.";
                 case "error.empty_participant_code": return "Introduce el c\u00f3digo del participante.";
                 case "error.participant_unresolved": return "El c\u00f3digo del participante no se ha validado en el men\u00fa.";
+                case "error.http_unauthorized": return "Error de autenticaci\u00f3n. Comprueba el token de Unity.";
+                case "error.http_not_found": return "No se ha encontrado el recurso solicitado.";
+                case "error.http_conflict": return "La petici\u00f3n entra en conflicto con datos existentes.";
+                case "error.http_validation": return "Los datos de la petici\u00f3n no son v\u00e1lidos.";
+                case "error.http_server": return "Error del servidor. Vuelve a intentarlo en un momento.";
+                case "error.http_status": return "Error HTTP {0}.";
                 case "error.request_retries_failed": return "La petici\u00f3n ha fallado despu\u00e9s de los reintentos: {0}";
                 case "error.texture_retries_failed": return "La petici\u00f3n de textura ha fallado despu\u00e9s de los reintentos: {0}";
                 case "question.progress": return "PREGUNTA {0} DE {1}";
@@ -316,6 +333,7 @@ namespace TfgVrEkman
                 case "clipboard.participant_code": return "c\u00f3digo del participante";
                 case "clipboard.participant_id": return "id del participante";
                 case "clipboard.session_id": return "id de la sesi\u00f3n";
+                case "clipboard.hide": return "Ocultar";
                 case "ui.step.instructions": return "Instrucciones";
                 case "ui.step.self": return "Autoevaluaci\u00f3n";
                 case "ui.step.emotions": return "Emociones";
@@ -324,6 +342,10 @@ namespace TfgVrEkman
                 case "ui.instructions.description": return "En este experimento responder\u00e1s una serie breve de preguntas sobre c\u00f3mo te sientes e identificar\u00e1s emociones en distintas im\u00e1genes de rostros.";
                 case "ui.instructions.callout_title": return "Importante";
                 case "ui.instructions.callout_body": return "* No hay respuestas correctas o incorrectas.\n* Responde con sinceridad.\n* No hay l\u00edmite de tiempo.\n* Tus respuestas son confidenciales.";
+                case "ui.scenario_ready.title": return "T\u00f3mate un momento para situarte";
+                case "ui.scenario_ready.description": return "Lee el texto del escenario y observa el ambiente antes de que aparezca la primera imagen.";
+                case "ui.scenario_ready.callout_title": return "Cuando est\u00e9s listo";
+                case "ui.scenario_ready.callout_body": return "Pulsa Continuar para empezar la cuenta atr\u00e1s. El movimiento queda pausado mientras este panel est\u00e1 abierto.";
                 case "ui.button.start": return "Empezar";
                 case "ui.button.previous": return "Anterior";
                 case "ui.button.continue": return "Continuar";
@@ -419,6 +441,12 @@ namespace TfgVrEkman
                 case "error.missing_unity_token": return "Error en desar el formulari: falta el token de Unity.";
                 case "error.empty_participant_code": return "Introdueix el codi del participant.";
                 case "error.participant_unresolved": return "El codi del participant no s'ha validat al men\u00fa.";
+                case "error.http_unauthorized": return "Error d'autenticaci\u00f3. Comprova el token de Unity.";
+                case "error.http_not_found": return "No s'ha trobat el recurs sol\u00b7licitat.";
+                case "error.http_conflict": return "La petici\u00f3 entra en conflicte amb dades existents.";
+                case "error.http_validation": return "Les dades de la petici\u00f3 no s\u00f3n v\u00e0lides.";
+                case "error.http_server": return "Error del servidor. Torna-ho a provar d'aqu\u00ed a un moment.";
+                case "error.http_status": return "Error HTTP {0}.";
                 case "error.request_retries_failed": return "La petici\u00f3 ha fallat despr\u00e9s dels reintents: {0}";
                 case "error.texture_retries_failed": return "La petici\u00f3 de textura ha fallat despr\u00e9s dels reintents: {0}";
                 case "question.progress": return "PREGUNTA {0} DE {1}";
@@ -449,6 +477,7 @@ namespace TfgVrEkman
                 case "clipboard.participant_code": return "codi del participant";
                 case "clipboard.participant_id": return "id del participant";
                 case "clipboard.session_id": return "id de la sessi\u00f3";
+                case "clipboard.hide": return "Amagar";
                 case "ui.step.instructions": return "Instruccions";
                 case "ui.step.self": return "Autoavaluaci\u00f3";
                 case "ui.step.emotions": return "Emocions";
@@ -457,6 +486,10 @@ namespace TfgVrEkman
                 case "ui.instructions.description": return "En aquest experiment respondreu una s\u00e8rie de preguntes breus sobre com us sentiu i haureu d'identificar emocions en diferents imatges de rostres.";
                 case "ui.instructions.callout_title": return "Important";
                 case "ui.instructions.callout_body": return "* No hi ha respostes correctes o incorrectes.\n* Responeu amb sinceritat.\n* No hi ha l\u00edmit de temps.\n* Les vostres respostes s\u00f3n confidencials.";
+                case "ui.scenario_ready.title": return "Pren-te un moment per situar-te";
+                case "ui.scenario_ready.description": return "Llegeix el text de l'escenari i observa l'ambient abans que aparegui la primera imatge.";
+                case "ui.scenario_ready.callout_title": return "Quan estiguis a punt";
+                case "ui.scenario_ready.callout_body": return "Prem Continuar per comen\u00e7ar el compte enrere. El moviment queda pausat mentre aquest panell \u00e9s obert.";
                 case "ui.button.start": return "Comen\u00e7ar";
                 case "ui.button.previous": return "Anterior";
                 case "ui.button.continue": return "Continuar";

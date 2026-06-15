@@ -341,9 +341,27 @@ namespace TfgVrEkman.Api
 
         private static string BuildErrorMessage(UnityWebRequest request, string body)
         {
-            if (!string.IsNullOrEmpty(body))
+            switch (request.responseCode)
             {
-                return body;
+                case 401:
+                case 403:
+                    return AppLocalization.T("error.http_unauthorized");
+                case 404:
+                    return AppLocalization.T("error.http_not_found");
+                case 409:
+                    return AppLocalization.T("error.http_conflict");
+                case 422:
+                    return AppLocalization.T("error.http_validation");
+            }
+
+            if (request.responseCode >= 500)
+            {
+                return AppLocalization.T("error.http_server");
+            }
+
+            if (request.result == UnityWebRequest.Result.ConnectionError)
+            {
+                return AppLocalization.T("error.connection");
             }
 
             if (!string.IsNullOrEmpty(request.error))
@@ -351,7 +369,7 @@ namespace TfgVrEkman.Api
                 return request.error;
             }
 
-            return "HTTP " + request.responseCode;
+            return AppLocalization.F("error.http_status", request.responseCode);
         }
 
         private void TraceRequestStart(string method, string path, string body, int attempt)
@@ -417,3 +435,4 @@ namespace TfgVrEkman.Api
         }
     }
 }
+

@@ -1,4 +1,4 @@
-using System.Collections;
+﻿using System.Collections;
 using TMPro;
 using TfgVrEkman;
 using TfgVrEkman.Api;
@@ -381,7 +381,7 @@ namespace TfgVrEkman.UI
 
             if (success && response != null)
             {
-                var participantCode = string.IsNullOrWhiteSpace(response.codi) ? code.Trim() : response.codi.Trim();
+                var participantCode = string.IsNullOrWhiteSpace(response.code) ? code.Trim() : response.code.Trim();
                 ExperimentSequenceProgress.StoreResolvedParticipant(
                     participantCode,
                     response.ParticipantId,

@@ -17,7 +17,7 @@ GameObject:
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
-  m_IsActive: 0
+  m_IsActive: 1
 --- !u!224 &8604379603936747862
 RectTransform:
   m_ObjectHideFlags: 0
@@ -74,6 +74,7 @@ MonoBehaviour:
   participantIdLabel: {fileID: 0}
   sessionIdLabel: {fileID: 0}
   clipboardStatusLabel: {fileID: 0}
+  actionButtonLabel: {fileID: 0}
 --- !u!1 &452802841652632448
 GameObject:
   m_ObjectHideFlags: 0
@@ -469,7 +470,7 @@ MonoBehaviour:
   m_FillClockwise: 1
   m_FillOrigin: 0
   m_UseSpriteMesh: 0
-  m_PixelsPerUnitMultiplier: 1
+  m_PixelsPerUnitMultiplier: 7
 --- !u!1 &813292993276468559
 GameObject:
   m_ObjectHideFlags: 0
@@ -509,8 +510,8 @@ RectTransform:
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 0, y: 1}
   m_AnchorMax: {x: 0, y: 1}
-  m_AnchoredPosition: {x: 500, y: -83.45}
-  m_SizeDelta: {x: 321.49, y: 128.4}
+  m_AnchoredPosition: {x: 300, y: -183.2}
+  m_SizeDelta: {x: 200, y: 366.4}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!222 &3920553308739099985
 CanvasRenderer:
@@ -719,7 +720,7 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_text: Instruccions
+  m_text: Instructions
   m_isRightToLeft: 0
   m_fontAsset: {fileID: 11400000, guid: 02b038b446dbd0a478bed06c5320db7a, type: 2}
   m_sharedMaterial: {fileID: -5015477373477488318, guid: 02b038b446dbd0a478bed06c5320db7a, type: 2}
@@ -830,8 +831,8 @@ RectTransform:
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 0, y: 1}
   m_AnchorMax: {x: 0, y: 1}
-  m_AnchoredPosition: {x: 500, y: -211.84999}
-  m_SizeDelta: {x: 321.49, y: 128.4}
+  m_AnchoredPosition: {x: 900, y: -183.2}
+  m_SizeDelta: {x: 200, y: 366.4}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!222 &4332339591341396680
 CanvasRenderer:
@@ -1210,7 +1211,9 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_text: x
+  m_text: '<size=42>3</size>
+
+    <size=18>Neither low nor high</size>'
   m_isRightToLeft: 0
   m_fontAsset: {fileID: 11400000, guid: 3d8ca3ec52cd3f945bb1e8cfa1e25a77, type: 2}
   m_sharedMaterial: {fileID: -8119414375180471407, guid: 3d8ca3ec52cd3f945bb1e8cfa1e25a77, type: 2}
@@ -1300,7 +1303,7 @@ GameObject:
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
-  m_IsActive: 1
+  m_IsActive: 0
 --- !u!224 &8825963091278370180
 RectTransform:
   m_ObjectHideFlags: 0
@@ -1374,6 +1377,14 @@ MonoBehaviour:
   dynamicQuestionText: {fileID: 0}
   dynamicProgressText: {fileID: 0}
   dynamicProgressBar: {fileID: 0}
+  dynamicInputRoot: {fileID: 0}
+  dynamicNumberPairRoot: {fileID: 0}
+  dynamicTextInput: {fileID: 0}
+  dynamicNumberInputA: {fileID: 0}
+  dynamicNumberInputB: {fileID: 0}
+  dynamicNumberLabelA: {fileID: 0}
+  dynamicNumberLabelB: {fileID: 0}
+  dynamicInputButton: {fileID: 0}
   dynamicButtonCapacity: 8
   defaultScaleMin: 1
   defaultScaleMax: 5
@@ -1425,8 +1436,8 @@ RectTransform:
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 0, y: 1}
   m_AnchorMax: {x: 0, y: 1}
-  m_AnchoredPosition: {x: 177.51001, y: -83.45}
-  m_SizeDelta: {x: 321.49, y: 128.4}
+  m_AnchoredPosition: {x: 100, y: -183.2}
+  m_SizeDelta: {x: 200, y: 366.4}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!222 &2489582118284742611
 CanvasRenderer:
@@ -2548,7 +2559,7 @@ GameObject:
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
-  m_IsActive: 0
+  m_IsActive: 1
 --- !u!224 &842655836538816619
 RectTransform:
   m_ObjectHideFlags: 0
@@ -2613,11 +2624,12 @@ MonoBehaviour:
   secondaryInstructionLabel: {fileID: 0}
   emptyCanvasColor: {r: 0, g: 0, b: 0, a: 1}
   visibleCanvasColor: {r: 1, g: 1, b: 1, a: 1}
-  viewingPrompt: Mira la imatge i tria quina emoció et transmet
-  countdownPrompt: Els botons apareixeran sota la imatge en {0} s.
-  responsePrompt: Fes servir els botons de sota la imatge per respondre.
+  viewingPromptKey: emotion.viewing_prompt
+  countdownPromptKey: emotion.countdown_prompt
+  responsePromptKey: emotion.response_prompt
   viewingDelaySeconds: 5
   worldResponseCanvas: {fileID: 0}
+  preserveManualResponseLayout: 1
   emotions:
   - alegria
   - tristesa
@@ -2701,7 +2713,7 @@ MonoBehaviour:
   m_FillClockwise: 1
   m_FillOrigin: 0
   m_UseSpriteMesh: 0
-  m_PixelsPerUnitMultiplier: 1
+  m_PixelsPerUnitMultiplier: 7
 --- !u!1 &4377887867218970190
 GameObject:
   m_ObjectHideFlags: 0
@@ -2767,7 +2779,9 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_text: x
+  m_text: '<size=42>5</size>
+
+    <size=18>Very active</size>'
   m_isRightToLeft: 0
   m_fontAsset: {fileID: 11400000, guid: 3d8ca3ec52cd3f945bb1e8cfa1e25a77, type: 2}
   m_sharedMaterial: {fileID: -8119414375180471407, guid: 3d8ca3ec52cd3f945bb1e8cfa1e25a77, type: 2}
@@ -3007,7 +3021,7 @@ RectTransform:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 4570195990123425438}
-  m_LocalRotation: {x: 0.4226183, y: 0, z: 0, w: 0.9063078}
+  m_LocalRotation: {x: 0.42261827, y: 0, z: 0, w: 0.9063079}
   m_LocalPosition: {x: 0, y: 0, z: 0.14}
   m_LocalScale: {x: 0.0006, y: 0.0006, z: 0.0006}
   m_ConstrainProportionsScale: 0
@@ -3173,6 +3187,9 @@ MonoBehaviour:
   rotationDelaySeconds: 0.08
   detachFromParentOnAwake: 1
   snapOnEnable: 1
+  createHideButton: 1
+  hideButton: {fileID: 0}
+  hideButtonLabel: {fileID: 0}
 --- !u!1 &4608447430405800240
 GameObject:
   m_ObjectHideFlags: 0
@@ -3238,7 +3255,7 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_text: Com d'actiu et sents ara mateix?
+  m_text: How active do you feel right now?
   m_isRightToLeft: 0
   m_fontAsset: {fileID: 11400000, guid: 02b038b446dbd0a478bed06c5320db7a, type: 2}
   m_sharedMaterial: {fileID: -5015477373477488318, guid: 02b038b446dbd0a478bed06c5320db7a, type: 2}
@@ -3320,6 +3337,7 @@ GameObject:
   m_Component:
   - component: {fileID: 5732696569083765829}
   - component: {fileID: 2283014689377376331}
+  - component: {fileID: 1097051559343734158}
   m_Layer: 5
   m_Name: RatingOptions
   m_TagString: Untagged
@@ -3335,7 +3353,7 @@ RectTransform:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 4808184169525884973}
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 0, y: 0, z: 126.70669}
+  m_LocalPosition: {x: 0, y: 0, z: 126.7}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children:
@@ -3348,8 +3366,8 @@ RectTransform:
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 0.5, y: 0.5}
   m_AnchorMax: {x: 0.5, y: 0.5}
-  m_AnchoredPosition: {x: -0.0000745058, y: 111.00319}
-  m_SizeDelta: {x: 1000, y: 166.9}
+  m_AnchoredPosition: {x: -0, y: -98.3}
+  m_SizeDelta: {x: 1000, y: 366.4}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!114 &2283014689377376331
 MonoBehaviour:
@@ -3369,6 +3387,32 @@ MonoBehaviour:
   options: []
   disableAfterResponse: 1
   selectedColor: {r: 0.85, g: 0.94, b: 1, a: 1}
+--- !u!114 &1097051559343734158
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 4808184169525884973}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 30649d3a9faa99c48a7b1166b86bf2a0, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: UnityEngine.UI::UnityEngine.UI.HorizontalLayoutGroup
+  m_Padding:
+    m_Left: 0
+    m_Right: 0
+    m_Top: 0
+    m_Bottom: 0
+  m_ChildAlignment: 4
+  m_Spacing: 0
+  m_ChildForceExpandWidth: 1
+  m_ChildForceExpandHeight: 1
+  m_ChildControlWidth: 1
+  m_ChildControlHeight: 1
+  m_ChildScaleWidth: 0
+  m_ChildScaleHeight: 0
+  m_ReverseArrangement: 0
 --- !u!1 &4902494377375921876
 GameObject:
   m_ObjectHideFlags: 0
@@ -3513,6 +3557,11 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::TfgVrEkman.UI.BriefingPanel
   root: {fileID: 5026148064169058279}
+  titleText: {fileID: 0}
+  descriptionText: {fileID: 0}
+  calloutTitleText: {fileID: 0}
+  calloutBodyText: {fileID: 0}
+  continueButton: {fileID: 0}
 --- !u!1 &5073358086536130175
 GameObject:
   m_ObjectHideFlags: 0
@@ -3578,7 +3627,7 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_text: PREGUNTA 2 DE 6
+  m_text: QUESTION
   m_isRightToLeft: 0
   m_fontAsset: {fileID: 11400000, guid: 3d8ca3ec52cd3f945bb1e8cfa1e25a77, type: 2}
   m_sharedMaterial: {fileID: -8119414375180471407, guid: 3d8ca3ec52cd3f945bb1e8cfa1e25a77, type: 2}
@@ -3899,7 +3948,9 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_text: x
+  m_text: '<size=42>2</size>
+
+    <size=18>Low</size>'
   m_isRightToLeft: 0
   m_fontAsset: {fileID: 11400000, guid: 3d8ca3ec52cd3f945bb1e8cfa1e25a77, type: 2}
   m_sharedMaterial: {fileID: -8119414375180471407, guid: 3d8ca3ec52cd3f945bb1e8cfa1e25a77, type: 2}
@@ -4010,8 +4061,8 @@ RectTransform:
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 0, y: 1}
   m_AnchorMax: {x: 0, y: 1}
-  m_AnchoredPosition: {x: 177.51001, y: -211.84999}
-  m_SizeDelta: {x: 321.49, y: 128.4}
+  m_AnchoredPosition: {x: 700, y: -183.2}
+  m_SizeDelta: {x: 200, y: 366.4}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!222 &1444443217921597601
 CanvasRenderer:
@@ -4357,8 +4408,8 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_text: "En aquest experiment respondreu una s\xE8rie de preguntes breus sobre
-    com us sentiu i haureu d'identificar emocions en diferents imatges de rostres."
+  m_text: In this experiment you will answer a short set of questions about how you
+    feel and identify emotions in face images.
   m_isRightToLeft: 0
   m_fontAsset: {fileID: 11400000, guid: 3d8ca3ec52cd3f945bb1e8cfa1e25a77, type: 2}
   m_sharedMaterial: {fileID: -8119414375180471407, guid: 3d8ca3ec52cd3f945bb1e8cfa1e25a77, type: 2}
@@ -4632,7 +4683,9 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_text: x
+  m_text: '<size=42>4</size>
+
+    <size=18>Active</size>'
   m_isRightToLeft: 0
   m_fontAsset: {fileID: 11400000, guid: 3d8ca3ec52cd3f945bb1e8cfa1e25a77, type: 2}
   m_sharedMaterial: {fileID: -8119414375180471407, guid: 3d8ca3ec52cd3f945bb1e8cfa1e25a77, type: 2}
@@ -4769,7 +4822,9 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_text: x
+  m_text: '<size=42>1</size>
+
+    <size=18>Very low</size>'
   m_isRightToLeft: 0
   m_fontAsset: {fileID: 11400000, guid: 3d8ca3ec52cd3f945bb1e8cfa1e25a77, type: 2}
   m_sharedMaterial: {fileID: -8119414375180471407, guid: 3d8ca3ec52cd3f945bb1e8cfa1e25a77, type: 2}
@@ -5017,8 +5072,8 @@ RectTransform:
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 0, y: 1}
   m_AnchorMax: {x: 0, y: 1}
-  m_AnchoredPosition: {x: 822.49, y: -83.45}
-  m_SizeDelta: {x: 321.49, y: 128.4}
+  m_AnchoredPosition: {x: 500, y: -183.2}
+  m_SizeDelta: {x: 200, y: 366.4}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!222 &7496548493674908412
 CanvasRenderer:
@@ -5454,7 +5509,7 @@ GameObject:
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
-  m_IsActive: 0
+  m_IsActive: 1
 --- !u!224 &508812434457543953
 RectTransform:
   m_ObjectHideFlags: 0
@@ -5527,7 +5582,6 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::TfgVrEkman.UI.LoadingPanel
   root: {fileID: 7530144804959560838}
   messageLabel: {fileID: 6376762608850884466}
-  defaultMessage: Carregant...
   hideOnAwake: 1
 --- !u!1 &7595136029264337263
 GameObject:
@@ -6321,9 +6375,14 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_text: "\u2022 No hi ha respostes correctes o incorrectes.\n\u2022 Responeu amb
-    sinceritat.\n\u2022 No hi ha l\xEDmit de temps.\n\u2022 Les vostres respostes
-    s\xF3n confidencials."
+  m_text: '* There are no right or wrong answers.
+
+    * Answer honestly.
+
+    *
+    There is no time limit.
+
+    * Your answers are confidential.'
   m_isRightToLeft: 0
   m_fontAsset: {fileID: 11400000, guid: 3d8ca3ec52cd3f945bb1e8cfa1e25a77, type: 2}
   m_sharedMaterial: {fileID: -8119414375180471407, guid: 3d8ca3ec52cd3f945bb1e8cfa1e25a77, type: 2}
@@ -6471,7 +6530,7 @@ MonoBehaviour:
   m_FillClockwise: 1
   m_FillOrigin: 0
   m_UseSpriteMesh: 0
-  m_PixelsPerUnitMultiplier: 2
+  m_PixelsPerUnitMultiplier: 7
 --- !u!114 &979383484650879831
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -6487,6 +6546,7 @@ MonoBehaviour:
   fillImage: {fileID: 1642049666178325814}
   currentProgress: 0
   animationDuration: 0.4
+  slicePixelsPerUnitMultiplier: 7
 --- !u!1 &8472728936783541406
 GameObject:
   m_ObjectHideFlags: 0
@@ -6552,7 +6612,7 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_text: "Comen\xE7ar \u2192"
+  m_text: Start
   m_isRightToLeft: 0
   m_fontAsset: {fileID: 11400000, guid: 3d8ca3ec52cd3f945bb1e8cfa1e25a77, type: 2}
   m_sharedMaterial: {fileID: -8119414375180471407, guid: 3d8ca3ec52cd3f945bb1e8cfa1e25a77, type: 2}
@@ -6689,7 +6749,7 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_text: "Tria l'opci\xF3 que millor representi com et sents en aquest moment."
+  m_text: Choose the option that best represents how you feel at this moment.
   m_isRightToLeft: 0
   m_fontAsset: {fileID: 11400000, guid: 3d8ca3ec52cd3f945bb1e8cfa1e25a77, type: 2}
   m_sharedMaterial: {fileID: -8119414375180471407, guid: 3d8ca3ec52cd3f945bb1e8cfa1e25a77, type: 2}
@@ -6716,7 +6776,7 @@ MonoBehaviour:
   m_faceColor:
     serializedVersion: 2
     rgba: 4294967295
-  m_fontSize: 38.15
+  m_fontSize: 36.65
   m_fontSizeBase: 28
   m_fontWeight: 400
   m_enableAutoSizing: 1
@@ -6826,7 +6886,7 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_text: "Continuar \u2192"
+  m_text: Continue
   m_isRightToLeft: 0
   m_fontAsset: {fileID: 11400000, guid: 3d8ca3ec52cd3f945bb1e8cfa1e25a77, type: 2}
   m_sharedMaterial: {fileID: -8119414375180471407, guid: 3d8ca3ec52cd3f945bb1e8cfa1e25a77, type: 2}
@@ -7050,7 +7110,7 @@ MonoBehaviour:
   m_FillClockwise: 1
   m_FillOrigin: 0
   m_UseSpriteMesh: 0
-  m_PixelsPerUnitMultiplier: 1.5
+  m_PixelsPerUnitMultiplier: 7
 --- !u!114 &1049821313943708270
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -7066,3 +7126,4 @@ MonoBehaviour:
   fillImage: {fileID: 137072717861892935}
   currentProgress: 0
   animationDuration: 0.4
+  slicePixelsPerUnitMultiplier: 7

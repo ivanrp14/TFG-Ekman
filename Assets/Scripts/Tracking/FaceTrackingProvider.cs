@@ -1,10 +1,10 @@
-using System.Collections.Generic;
+﻿using System.Collections.Generic;
 using UnityEngine;
 
 namespace TfgVrEkman
 {
     /// <summary>
-    /// Captura metricas faciales por trial. Ahora devuelve valores neutros hasta conectar Meta face tracking.
+    /// Captures facial metrics per trial. Returns neutral values until Meta face tracking is connected.
     /// </summary>
     public class FaceTrackingProvider : MonoBehaviour
     {
@@ -39,3 +39,4 @@ namespace TfgVrEkman
         }
     }
 }
+

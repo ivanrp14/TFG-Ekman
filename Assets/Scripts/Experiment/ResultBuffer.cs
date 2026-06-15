@@ -1,4 +1,4 @@
-using System.Collections.Generic;
+﻿using System.Collections.Generic;
 using UnityEngine;
 
 namespace TfgVrEkman.Experiment
@@ -24,7 +24,7 @@ namespace TfgVrEkman.Experiment
         public BulkResultsRequest BuildBulk()
         {
             var bulk = new BulkResultsRequest();
-            bulk.respostes.AddRange(_items);
+            bulk.responses.AddRange(_items);
             return bulk;
         }
     }

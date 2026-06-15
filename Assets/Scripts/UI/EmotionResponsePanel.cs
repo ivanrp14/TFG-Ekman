@@ -1,4 +1,4 @@
-using System.Collections;
+﻿using System.Collections;
 using System.Globalization;
 using System.Text;
 using TMPro;
@@ -31,13 +31,13 @@ namespace TfgVrEkman.UI
         [SerializeField] private bool preserveManualResponseLayout = true;
         [SerializeField] private string[] emotions =
         {
-            "alegria",
-            "tristesa",
-            "ira",
-            "fastig",
-            "por",
-            "neutre",
-            "sorpresa"
+            "joy",
+            "sadness",
+            "anger",
+            "disgust",
+            "fear",
+            "neutral",
+            "surprise"
         };
         [SerializeField] private float dwellSeconds = 0.8f;
 
@@ -204,7 +204,7 @@ namespace TfgVrEkman.UI
 
             for (var i = 0; i < emotions.Length; i++)
             {
-                if (emotions[i] == emotion)
+                if (ResolveCanonicalEmotionValue(emotions[i]) == emotion)
                 {
                     return true;
                 }
@@ -217,71 +217,27 @@ namespace TfgVrEkman.UI
         {
             normalizedEmotion = string.Empty;
 
-            if (string.IsNullOrWhiteSpace(value))
+            if (string.IsNullOrWhiteSpace(value) || emotions == null || emotions.Length == 0)
             {
                 return false;
             }
 
-            if (emotions == null || emotions.Length == 0)
+            normalizedEmotion = ResolveCanonicalEmotionValue(value);
+            if (string.IsNullOrWhiteSpace(normalizedEmotion))
             {
-                return false;
-            }
-
-            var lookup = NormalizeLookup(value);
-            for (var i = 0; i < emotions.Length; i++)
-            {
-                if (NormalizeLookup(emotions[i]) == lookup)
+                var lookup = NormalizeLookup(value);
+                for (var i = 0; i < emotions.Length; i++)
                 {
-                    normalizedEmotion = emotions[i];
-                    return true;
+                    if (NormalizeLookup(emotions[i]) == lookup)
+                    {
+                        normalizedEmotion = ResolveCanonicalEmotionValue(emotions[i]);
+                        break;
+                    }
                 }
             }
 
-            if (lookup.Contains("alegr") || lookup.Contains("joy") || lookup.Contains("happ"))
-            {
-                normalizedEmotion = "alegria";
-                return IsAllowedEmotion(normalizedEmotion);
-            }
-
-            if (lookup.Contains("trist") || lookup.Contains("sad"))
-            {
-                normalizedEmotion = "tristesa";
-                return IsAllowedEmotion(normalizedEmotion);
-            }
-
-            if (lookup.Contains("ira") || lookup.Contains("anger") || lookup.Contains("rab") || lookup.Contains("enfad") || lookup.Contains("enoj"))
-            {
-                normalizedEmotion = "ira";
-                return IsAllowedEmotion(normalizedEmotion);
-            }
-
-            if (lookup.Contains("fastig") || lookup.Contains("fastic") || lookup.Contains("asco") || lookup.Contains("disgust"))
-            {
-                normalizedEmotion = "fastig";
-                return IsAllowedEmotion(normalizedEmotion);
-            }
-
-            if (lookup.Contains("por") || lookup.Contains("miedo") || lookup.Contains("fear"))
-            {
-                normalizedEmotion = "por";
-                return IsAllowedEmotion(normalizedEmotion);
-            }
-
-            if (lookup.Contains("neut") || lookup.Contains("neutral"))
-            {
-                normalizedEmotion = "neutre";
-                return IsAllowedEmotion(normalizedEmotion);
-            }
-
-            if (lookup.Contains("sorp") || lookup.Contains("surpris"))
-            {
-                normalizedEmotion = "sorpresa";
-                return IsAllowedEmotion(normalizedEmotion);
-            }
-
-            return false;
+            return IsAllowedEmotion(normalizedEmotion);
         }
-
         private void ResolveResponseGroup()
         {
             if (responseGroup == null)
@@ -903,48 +859,66 @@ namespace TfgVrEkman.UI
 
         private static string ResolveEmotionDisplayName(string value)
         {
+            switch (ResolveCanonicalEmotionValue(value))
+            {
+                case "joy":
+                    return AppLocalization.T("ui.emotion.joy");
+                case "sadness":
+                    return AppLocalization.T("ui.emotion.sadness");
+                case "anger":
+                    return AppLocalization.T("ui.emotion.anger");
+                case "disgust":
+                    return AppLocalization.T("ui.emotion.disgust");
+                case "fear":
+                    return AppLocalization.T("ui.emotion.fear");
+                case "neutral":
+                    return AppLocalization.T("ui.emotion.neutral");
+                case "surprise":
+                    return AppLocalization.T("ui.emotion.surprise");
+                default:
+                    return value ?? string.Empty;
+            }
+        }
+
+        private static string ResolveCanonicalEmotionValue(string value)
+        {
             var lookup = NormalizeLookup(value);
-            if (lookup.Contains("alegr") || lookup.Contains("joy") || lookup.Contains("happ"))
+            if (lookup.Contains("joy") || lookup.Contains("happy") || lookup.Contains("alegria"))
             {
-                return AppLocalization.T("ui.emotion.joy");
+                return "joy";
             }
 
-            if (lookup.Contains("trist") || lookup.Contains("sad"))
+            if (lookup.Contains("sad") || lookup.Contains("trist"))
             {
-                return AppLocalization.T("ui.emotion.sadness");
+                return "sadness";
             }
 
-            if (lookup.Contains("ira") ||
-                lookup.Contains("anger") ||
-                lookup.Contains("rab") ||
-                lookup.Contains("enfad") ||
-                lookup.Contains("enoj") ||
-                lookup.Contains("enuig"))
+            if (lookup.Contains("anger") || lookup.Contains("ira") || lookup.Contains("enfad") || lookup.Contains("enuig"))
             {
-                return AppLocalization.T("ui.emotion.anger");
+                return "anger";
             }
 
-            if (lookup.Contains("fastig") || lookup.Contains("fastic") || lookup.Contains("asco") || lookup.Contains("disgust"))
+            if (lookup.Contains("disgust") || lookup.Contains("fastig") || lookup.Contains("asco"))
             {
-                return AppLocalization.T("ui.emotion.disgust");
+                return "disgust";
             }
 
-            if (lookup.Contains("por") || lookup.Contains("miedo") || lookup.Contains("fear"))
+            if (lookup.Contains("fear") || lookup.Contains("por") || lookup.Contains("miedo"))
             {
-                return AppLocalization.T("ui.emotion.fear");
+                return "fear";
             }
 
-            if (lookup.Contains("neut") || lookup.Contains("neutral"))
+            if (lookup.Contains("neutral") || lookup.Contains("neutre") || lookup.Contains("neutro"))
             {
-                return AppLocalization.T("ui.emotion.neutral");
+                return "neutral";
             }
 
-            if (lookup.Contains("sorp") || lookup.Contains("surpris"))
+            if (lookup.Contains("surprise") || lookup.Contains("sorpresa"))
             {
-                return AppLocalization.T("ui.emotion.surprise");
+                return "surprise";
             }
 
-            return value ?? string.Empty;
+            return string.Empty;
         }
 
         private static string NormalizeLookup(string value)
@@ -975,3 +949,5 @@ namespace TfgVrEkman.UI
         }
     }
 }
+
+

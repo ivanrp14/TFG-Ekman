@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
@@ -21,7 +21,7 @@ namespace TfgVrEkman.Api
 
             foreach (var image in images)
             {
-                if (image == null || string.IsNullOrEmpty(image.imatge_id) || _cache.ContainsKey(image.imatge_id))
+                if (image == null || string.IsNullOrEmpty(image.image_id) || _cache.ContainsKey(image.image_id))
                 {
                     continue;
                 }
@@ -77,7 +77,7 @@ namespace TfgVrEkman.Api
 
             if (result != null && result.Success && texture != null)
             {
-                _cache[image.imatge_id] = texture;
+                _cache[image.image_id] = texture;
                 onComplete?.Invoke(true, string.Empty);
                 yield break;
             }
@@ -97,10 +97,10 @@ namespace TfgVrEkman.Api
 
             AddCandidate(candidates, image.url);
 
-            if (!string.IsNullOrWhiteSpace(image.imatge_id))
+            if (!string.IsNullOrWhiteSpace(image.image_id))
             {
-                AddCandidate(candidates, "/images/" + image.imatge_id + "/file");
-                AddCandidate(candidates, "/api/unity/images/" + image.imatge_id + "/file");
+                AddCandidate(candidates, "/images/" + image.image_id + "/file");
+                AddCandidate(candidates, "/api/unity/images/" + image.image_id + "/file");
             }
 
             return candidates.ToArray();
@@ -147,9 +147,9 @@ namespace TfgVrEkman.Api
                 return "(null)";
             }
 
-            return string.IsNullOrWhiteSpace(image.imatge_id)
+            return string.IsNullOrWhiteSpace(image.image_id)
                 ? "(without id)"
-                : image.imatge_id;
+                : image.image_id;
         }
 
         private ApiClient ResolveClient()

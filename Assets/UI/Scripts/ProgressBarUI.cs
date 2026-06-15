@@ -9,6 +9,7 @@ namespace TfgEkman.UI
         [SerializeField] private Image fillImage;
         [SerializeField, Range(0f, 1f)] private float currentProgress;
         [SerializeField] private float animationDuration = 0.4f;
+        [SerializeField, Min(0f)] private float slicePixelsPerUnitMultiplier = 7f;
 
         private float _displayedProgress;
         private Coroutine _animationCoroutine;
@@ -16,6 +17,7 @@ namespace TfgEkman.UI
         private void Awake()
         {
             ResolveFill();
+            ApplySliceSettings();
             _displayedProgress = currentProgress;
             ApplyProgress(_displayedProgress);
         }
@@ -23,6 +25,7 @@ namespace TfgEkman.UI
         private void OnEnable()
         {
             ResolveFill();
+            ApplySliceSettings();
             _displayedProgress = currentProgress;
             ApplyProgress(_displayedProgress);
         }
@@ -30,6 +33,7 @@ namespace TfgEkman.UI
         public void SetFill(Image fill)
         {
             fillImage = fill;
+            ApplySliceSettings();
             ApplyProgress(_displayedProgress);
         }
 
@@ -97,12 +101,32 @@ namespace TfgEkman.UI
                 return;
             }
 
+            ApplySliceSettings();
+
             RectTransform fillRect = fillImage.rectTransform;
             fillRect.anchorMin = Vector2.zero;
             fillRect.anchorMax = new Vector2(progress, 1f);
             fillRect.offsetMin = Vector2.zero;
             fillRect.offsetMax = Vector2.zero;
             fillRect.pivot = new Vector2(0f, 0.5f);
+        }
+
+        private void ApplySliceSettings()
+        {
+            ApplySliceSettings(GetComponent<Image>());
+            ApplySliceSettings(fillImage);
+        }
+
+        private void ApplySliceSettings(Image image)
+        {
+            if (image == null || image.sprite == null)
+            {
+                return;
+            }
+
+            image.type = Image.Type.Sliced;
+            image.preserveAspect = false;
+            image.pixelsPerUnitMultiplier = slicePixelsPerUnitMultiplier;
         }
     }
 }

@@ -1,4 +1,4 @@
-using UnityEngine;
+﻿using UnityEngine;
 
 namespace TfgVrEkman.UI
 {
@@ -9,7 +9,7 @@ namespace TfgVrEkman.UI
         [SerializeField] private string participantCode = "P001";
         [SerializeField] private int age = 18;
         [SerializeField] private string origin = string.Empty;
-        [SerializeField] private string vrExperience = "cap";
+        [SerializeField] private string vrExperience = "none";
         [SerializeField] private string gender = "na";
         [SerializeField] private int vrHours;
 
@@ -49,12 +49,12 @@ namespace TfgVrEkman.UI
             _submitted = false;
             return new ParticipantRequest
             {
-                codi = participantCode,
-                edat = age,
-                origen = origin,
+                code = participantCode,
+                age = age,
+                origin = origin,
                 exp_vr = vrExperience,
-                genere = gender,
-                exp_vr_hores = vrHours
+                gender = gender,
+                vr_hours = vrHours
             };
         }
 

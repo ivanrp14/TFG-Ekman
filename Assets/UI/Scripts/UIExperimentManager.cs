@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using TfgVrEkman;
 using TfgVrEkman.UI;
@@ -8,6 +8,10 @@ using UnityEngine.EventSystems;
 using UnityEngine.Events;
 using UnityEngine.SceneManagement;
 using UnityEngine.UI;
+
+#if ENABLE_INPUT_SYSTEM
+using UnityEngine.InputSystem;
+#endif
 
 #if UNITY_EDITOR
 using UnityEditor;
@@ -36,6 +40,7 @@ namespace TfgEkman.UI
         private const float MinimumButtonFontSize = 22f;
         private const float MinimumProgressFontSize = 16f;
         private const float MinimumQuestionFontSize = 40f;
+        private const float ProgressSlicePixelsPerUnitMultiplier = 7f;
 
         private static readonly string[] GeneratedObjectNames =
         {
@@ -141,37 +146,52 @@ namespace TfgEkman.UI
             AppLocalization.LanguageChanged -= HandleLanguageChanged;
         }
 
-        private void HandleLanguageChanged()
+        private void Update()
         {
-            if (SceneManager.GetActiveScene().name != UiSceneName)
+            if (!Application.isPlaying || SceneManager.GetActiveScene().name != UiSceneName)
             {
                 return;
             }
 
+            if (IsSkipQuestionnaireShortcutPressed())
+            {
+                SkipActiveQuestionnaireScreen();
+            }
+        }
+
+        private void HandleLanguageChanged()
+        {
             RebindExistingUi();
             ApplyLocalizedStaticTexts();
-            ApplyGeneratedUiDefaultsIfAllowed();
+            if (IsUiScene())
+            {
+                ApplyGeneratedUiDefaultsIfAllowed();
+            }
         }
 
         private void EnsureBuilt()
         {
-            if (SceneManager.GetActiveScene().name != UiSceneName)
-            {
-                return;
-            }
-
             ResolveVisualAssets();
 
-            if (autoBuildOnAwake && !IsSceneUiReady())
+            var isUiScene = IsUiScene();
+            if (autoBuildOnAwake && isUiScene && !IsSceneUiReady())
             {
                 RebuildSceneUI();
             }
 
             RebindExistingUi();
             ApplyLocalizedStaticTexts();
-            ApplyGeneratedUiDefaultsIfAllowed();
-            HideLoadingOverlay();
-            ShowInstructions();
+            if (isUiScene)
+            {
+                ApplyGeneratedUiDefaultsIfAllowed();
+                HideLoadingOverlay();
+                ShowInstructions();
+            }
+        }
+
+        private static bool IsUiScene()
+        {
+            return SceneManager.GetActiveScene().name == UiSceneName;
         }
 
         private void ApplyGeneratedUiDefaultsIfAllowed()
@@ -269,7 +289,7 @@ namespace TfgEkman.UI
                 confirmEmotionButton.interactable = !string.IsNullOrWhiteSpace(selectedEmotion);
             }
 
-            Debug.Log($"Emoción seleccionada: {selectedEmotion}");
+            Debug.Log($"EmociÃ³n seleccionada: {selectedEmotion}");
         }
 
         public void ContinueFromSelfAssessment()
@@ -282,6 +302,47 @@ namespace TfgEkman.UI
             ShowEmotion();
         }
 
+        private void SkipActiveQuestionnaireScreen()
+        {
+            if (currentScreenIndex != 1 || screenSelfAssessment == null || !screenSelfAssessment.activeInHierarchy)
+            {
+                return;
+            }
+
+            var questionnairePanelUi = screenSelfAssessment.GetComponent<QuestionnairePanelUI>();
+            if (questionnairePanelUi != null)
+            {
+                questionnairePanelUi.Submit();
+            }
+
+            ShowEmotion();
+
+            Debug.Log("[UIExperimentManager] Self-assessment skipped with hidden shortcut.");
+        }
+
+        private static bool IsSkipQuestionnaireShortcutPressed()
+        {
+#if ENABLE_INPUT_SYSTEM
+            var keyboard = Keyboard.current;
+            if (keyboard != null)
+            {
+                var controlPressed = keyboard.leftCtrlKey.isPressed || keyboard.rightCtrlKey.isPressed;
+                var shiftPressed = keyboard.leftShiftKey.isPressed || keyboard.rightShiftKey.isPressed;
+                return keyboard.f8Key.wasPressedThisFrame ||
+                       (controlPressed && shiftPressed && keyboard.sKey.wasPressedThisFrame);
+            }
+#endif
+
+#if ENABLE_LEGACY_INPUT_MANAGER
+            var legacyControlPressed = UnityEngine.Input.GetKey(KeyCode.LeftControl) || UnityEngine.Input.GetKey(KeyCode.RightControl);
+            var legacyShiftPressed = UnityEngine.Input.GetKey(KeyCode.LeftShift) || UnityEngine.Input.GetKey(KeyCode.RightShift);
+            return UnityEngine.Input.GetKeyDown(KeyCode.F8) ||
+                   (legacyControlPressed && legacyShiftPressed && UnityEngine.Input.GetKeyDown(KeyCode.S));
+#else
+            return false;
+#endif
+        }
+
         public void ConfirmEmotion()
         {
             if (string.IsNullOrWhiteSpace(selectedEmotion))
@@ -289,7 +350,7 @@ namespace TfgEkman.UI
                 return;
             }
 
-            Debug.Log($"Emoción confirmada: {selectedEmotion}");
+            Debug.Log($"EmociÃ³n confirmada: {selectedEmotion}");
             ShowFinal();
         }
 
@@ -468,6 +529,11 @@ namespace TfgEkman.UI
                 var optionValue = !string.IsNullOrWhiteSpace(option.Value)
                     ? option.Value
                     : ResolveOptionValueFromName(option.gameObject.name, namePrefix);
+                if (string.Equals(namePrefix, "Emotion_", StringComparison.Ordinal))
+                {
+                    optionValue = ResolveCanonicalEmotionValue(optionValue);
+                }
+
                 if (label != null && string.IsNullOrWhiteSpace(label.text))
                 {
                     label.text = optionValue;
@@ -616,7 +682,7 @@ namespace TfgEkman.UI
                 var label = option.GetComponentInChildren<TMP_Text>(true);
                 if (label != null)
                 {
-                    label.text = ResolveEmotionLabel(i);
+                    label.text = ResolveEmotionLabel(option.Value, i);
                 }
             }
         }
@@ -633,6 +699,78 @@ namespace TfgEkman.UI
                 case 5: return AppLocalization.T("ui.emotion.disgust");
                 case 6: return AppLocalization.T("ui.emotion.surprise");
                 default: return string.Empty;
+            }
+        }
+
+        private static string ResolveEmotionLabel(string value, int fallbackIndex)
+        {
+            switch (QuestionnaireStepBuilder.NormalizeLookup(value))
+            {
+                case "joy":
+                case "alegria":
+                    return AppLocalization.T("ui.emotion.joy");
+                case "sadness":
+                case "tristesa":
+                    return AppLocalization.T("ui.emotion.sadness");
+                case "anger":
+                case "ira":
+                case "enfadament":
+                case "enfado":
+                case "enuig":
+                    return AppLocalization.T("ui.emotion.anger");
+                case "fear":
+                case "por":
+                case "miedo":
+                    return AppLocalization.T("ui.emotion.fear");
+                case "neutral":
+                case "neutre":
+                case "neutro":
+                    return AppLocalization.T("ui.emotion.neutral");
+                case "disgust":
+                case "fastig":
+                case "asco":
+                    return AppLocalization.T("ui.emotion.disgust");
+                case "surprise":
+                case "sorpresa":
+                    return AppLocalization.T("ui.emotion.surprise");
+                default:
+                    return ResolveEmotionLabel(fallbackIndex);
+            }
+        }
+
+        private static string ResolveCanonicalEmotionValue(string value)
+        {
+            switch (QuestionnaireStepBuilder.NormalizeLookup(value))
+            {
+                case "joy":
+                case "alegria":
+                    return "joy";
+                case "sadness":
+                case "tristesa":
+                    return "sadness";
+                case "anger":
+                case "ira":
+                case "enfadament":
+                case "enfado":
+                case "enuig":
+                    return "anger";
+                case "fear":
+                case "por":
+                case "miedo":
+                    return "fear";
+                case "neutral":
+                case "neutre":
+                case "neutro":
+                    return "neutral";
+                case "disgust":
+                case "fastig":
+                case "asco":
+                    return "disgust";
+                case "surprise":
+                case "sorpresa":
+                    return "surprise";
+                default:
+                    return value ?? string.Empty;
             }
         }
 
@@ -1354,7 +1492,7 @@ namespace TfgEkman.UI
             RectTransform emotionOptions = CreateRectTransform("EmotionOptions", screen);
             SetAnchored(emotionOptions, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(820f, 170f), new Vector2(300f, -235f));
 
-            string[] emotions = { "alegria", "tristesa", "ira", "por", "neutre", "fastig", "sorpresa" };
+            string[] emotions = { "joy", "sadness", "anger", "fear", "neutral", "disgust", "surprise" };
             for (int index = 0; index < emotions.Length; index++)
             {
                 int row = index < 4 ? 0 : 1;
@@ -1732,9 +1870,11 @@ namespace TfgEkman.UI
             float progress)
         {
             Image background = CreateImage(name, parent, ProgressBackground, roundedSprite, false);
+            background.pixelsPerUnitMultiplier = ProgressSlicePixelsPerUnitMultiplier;
             SetAnchored(background.rectTransform, anchor, pivot, size, position);
 
             Image fill = CreateImage("Fill", background.transform, Navy, roundedSprite, false);
+            fill.pixelsPerUnitMultiplier = ProgressSlicePixelsPerUnitMultiplier;
             Stretch(fill.rectTransform);
 
             ProgressBarUI progressBar = background.gameObject.AddComponent<ProgressBarUI>();
