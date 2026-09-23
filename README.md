@@ -1,51 +1,51 @@
 # TFG Ekman (Unity)
 
-Cliente **Unity XR** del Trabajo Final de Grado: un experimento de reconocimiento emocional. La aplicación enseña estímulos, recoge la emoción que elige el participante, mide el tiempo de reacción y guarda trayectoria de mano y datos faciales.
+The **Unity XR** client for the bachelor's thesis: an emotion-recognition experiment. The app shows stimuli, records the emotion the participant picks, measures reaction time, and stores hand trajectory and face data.
 
-El detalle de la defensa está en [DEFENSA_TFG_UNITY_ARQUITECTURA.md](DEFENSA_TFG_UNITY_ARQUITECTURA.md). El servidor, el dashboard y la base de datos están en el orquestador [tfg-vr-ekman](https://github.com/ivanrp14/tfg-vr-ekman) (repositorio privado).
+The defense write-up is in [DEFENSA_TFG_UNITY_ARQUITECTURA.md](DEFENSA_TFG_UNITY_ARQUITECTURA.md) (Spanish). The server, dashboard, and database are in the orchestrator [tfg-vr-ekman](https://github.com/ivanrp14/tfg-vr-ekman) (private repository).
 
-## Flujo
+## Flow
 
-1. Menú principal y registro del participante.
-2. Secuencia de escenarios.
-3. En cada ensayo: imagen, respuesta de emoción, tiempo de reacción.
-4. Cuestionarios que llegan del servidor.
-5. Envío de resultados. Si la subida falla, queda una copia local y se puede exportar la sesión.
+1. Main menu and participant registration.
+2. Scenario sequence.
+3. On each trial: image, emotion response, reaction time.
+4. Questionnaires delivered by the server.
+5. Result upload. If the upload fails, a local copy is kept and the session can be exported.
 
-## Escenas
+## Scenes
 
-| Escena | Uso |
+| Scene | Use |
 | --- | --- |
-| `Assets/Scenes/MenuScene.unity` | Menú |
-| `Assets/Scenes/UIScene.unity` | UI del experimento |
-| `Assets/Scenes/MuseumScene.unity` | Escenario museo |
-| `Assets/Scenes/ForestScene.unity` | Escenario bosque |
-| `Assets/Scenes/DangerScene.unity` | Escenario de tensión |
+| `Assets/Scenes/MenuScene.unity` | Menu |
+| `Assets/Scenes/UIScene.unity` | Experiment UI |
+| `Assets/Scenes/MuseumScene.unity` | Museum scenario |
+| `Assets/Scenes/ForestScene.unity` | Forest scenario |
+| `Assets/Scenes/DangerScene.unity` | Tension scenario |
 
-## Código propio
+## Custom code
 
 ```
 Assets/Scripts/
-├── Api/          # clientes REST: sesión, imágenes, cuestionarios, resultados
-├── Core/         # GameManager, configuración, textos
-├── Data/         # modelos, progreso, grabación y export local
-├── Experiment/   # flujo de sesión y buffer de resultados
-├── Tracking/     # cara y trayectoria de la mano
-├── UI/           # briefing, registro, emoción, cuestionario, cierre
-└── VR/           # avatar, manos, teleport y toggles XR
+├── Api/          # REST clients: session, images, questionnaires, results
+├── Core/         # GameManager, configuration, copy
+├── Data/         # models, progress, recording, and local export
+├── Experiment/   # session flow and result buffer
+├── Tracking/     # face and hand trajectory
+├── UI/           # briefing, registration, emotion, questionnaire, closing
+└── VR/           # avatar, hands, teleport, and XR toggles
 ```
 
 ## Stack
 
 - Unity `6000.4.1f1`
 - Universal Render Pipeline
-- XR Management, OpenXR y XR Hands
-- Input System y TextMesh Pro
-- HTTP con `UnityWebRequest` hacia la API
+- XR Management, OpenXR, and XR Hands
+- Input System and TextMesh Pro
+- HTTP via `UnityWebRequest` to the API
 
-## Cómo abrirlo
+## How to open it
 
-1. Instala Unity `6000.4.1f1` desde Unity Hub.
-2. Añade esta carpeta como proyecto.
-3. Abre `MenuScene` y revisa `AppConfig` (URL de la API y token) antes de Play.
-4. El backend tiene que estar levantado para descargar imágenes, cuestionarios y subir resultados. Sin red, el cliente puede seguir guardando en local (`LocalStorage`, `SessionDataExporter`).
+1. Install Unity `6000.4.1f1` from Unity Hub.
+2. Add this folder as a project.
+3. Open `MenuScene` and review `AppConfig` (API URL and token) before pressing Play.
+4. The backend has to be running to download images and questionnaires and to upload results. Without a network, the client can still save locally (`LocalStorage`, `SessionDataExporter`).
